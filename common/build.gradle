@@ -1,0 +1,40 @@
+architectury {
+    common(rootProject.enabled_platforms.split(','))
+}
+
+dependencies {
+    modCompileOnly "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    //test dependencies
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+repositories {
+    mavenCentral()
+}
+
+tasks.named('test') { useJUnitPlatform() }
+
+// Opt-in desktop driver test. Never included in the mod or normal headless tests.
+configurations { smokeRuntime }
+def nativePlatform = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def nativeName = nativePlatform.contains('windows') ? 'windows' : nativePlatform.contains('mac') ? 'macos' : 'linux'
+if (System.getProperty('os.arch') in ['arm64', 'aarch64']) nativeName += '-arm64'
+dependencies {
+    ['lwjgl', 'lwjgl-glfw', 'lwjgl-opengl'].each { lib ->
+        smokeRuntime "org.lwjgl:${lib}:3.3.3"
+        smokeRuntime "org.lwjgl:${lib}:3.3.3:natives-${nativeName}"
+    }
+    smokeRuntime 'org.joml:joml:1.10.5'
+}
+tasks.register('gpuSmoke', JavaExec) {
+    group = 'verification'
+    dependsOn classes
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    classpath = sourceSets.main.output + configurations.smokeRuntime
+    mainClass = rootProject.file('tools/src/Smoke.java').absolutePath
+    if (project.hasProperty('frames')) args rootProject.file(project.property('frames')).absolutePath
+    if (nativeName.startsWith('macos')) jvmArgs '-XstartOnFirstThread'
+}

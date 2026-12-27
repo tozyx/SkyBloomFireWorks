@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "name": "冰蓝星环",
+  "seed": 42,
+  "layers": [
+    {
+      "shape": "sphere",
+      "count": 280,
+      "speed": 1.19,
+      "colors": [
+        "#C4FFFF",
+        "#16BFFA",
+        "#5451E8"
+      ],
+      "life": 60,
+      "trail": 12,
+      "gravity": 0.009,
+      "jitter": 0.15
+    },
+    {
+      "shape": "ring",
+      "count": 185,
+      "speed": 2.06,
+      "colors": [
+        "#FFFCBC",
+        "#FFA736",
+        "#FF6034"
+      ],
+      "life": 68,
+      "trail": 3,
+      "gravity": 0.009,
+      "tilt": 30,
+      "roll": 22,
+      "jitter": 0.008,
+      "size": 0.4
+    },
+    {
+      "shape": "ring",
+      "count": 152,
+      "speed": 1.84,
+      "colors": [
+        "#FFFFFF",
+        "#FFC559",
+        "#FFA327"
+      ],
+      "life": 68,
+      "trail": 2,
+      "gravity": 0.009,
+      "tilt": 30,
+      "roll": 22,
+      "jitter": 0.005,
+      "size": 0.28
+    },
+    {
+      "shape": "sphere",
+      "count": 65,
+      "speed": 0.65,
+      "colors": [
+        "#FFFFFF",
+        "#EBD1FF"
+      ],
+      "delay": 8,
+      "life": 40,
+      "trail": 6
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "skybloom",
+  "version": "${version}",
+  "name": "SkyBloom",
+  "description": "Custom firework design and preview",
+  "license": "All Rights Reserved",
+  "environment": "*",
+  "mixins": ["skybloom.mixins.json"],
+  "entrypoints": {
+    "main": ["com.tozyx.skybloom.fabric.SkyBloomFabric"],
+    "client": ["com.tozyx.skybloom.fabric.SkyBloomFabricClient"]
+  },
+  "depends": {
+    "fabricloader": ">=${fabric_loader_min_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}",
+    "java": ">=21"
+  }
+}

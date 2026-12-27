@@ -1,0 +1,157 @@
+package com.tozyx.skybloom.engine;
+
+import com.google.gson.*;
+import java.util.*;
+import java.util.function.Consumer;
+
+/** Only validated snapshots are published to the viewport, undo stack and serializer. */
+public final class DesignSession {
+    public record Row(List<Integer> path, ShellDesign.Layer layer, int start) {
+        public int depth() { return path.size()-1; }
+    }
+    private record State(ShellDesign design, List<Integer> path) {}
+    private State state;
+    private final Deque<State> past = new ArrayDeque<>(), future = new ArrayDeque<>();
+    private List<Row> rows;
+    private int selected;
+    private LayeredBurst burst;
+    private WillowLaunch preview;
+    public WillowLaunch preview() { return preview; }
+
+    public DesignSession(ShellDesign design) { apply(new State(design, List.of(0))); }
+    public ShellDesign design() { return state.design; }
+    public LayeredBurst burst() { return burst; }
+    public List<Row> rows() { return rows; }
+    public int index() { return selected; }
+    public Row row() { return rows.get(selected); }
+    public void select(int n) {
+        state = new State(design(), rows.get(n).path);
+        selected = n;
+    }
+
+    private static void flatten(List<Row> rows, List<ShellDesign.Layer> layers, List<Integer> parent, int base) {
+        for (int i=0; i<layers.size(); i++) {
+            var path = new ArrayList<>(parent);
+            path.add(i);
+            var layer = layers.get(i);
+            int start = base + layer.delay();
+            rows.add(new Row(List.copyOf(path), layer, start));
+            if (layer.child()!=null) flatten(rows, layer.child().layers(), path, start + layer.child().at());
+        }
+    }
+
+    private void apply(State next) {
+        var tree = new ArrayList<Row>();
+        flatten(tree, next.design.layers(), List.of(), 0);
+        int n=0;
+        while (!tree.get(n).path.equals(next.path)) n++;
+        burst = new LayeredBurst(next.design, 0);
+        preview = new WillowLaunch(next.design,burst);
+        state = next;
+        rows = List.copyOf(tree);
+        selected = n;
+    }
+
+    private void commit(State next) {
+        if (state.equals(next)) return;
+        var old = state;
+        apply(next);
+        past.push(old);
+        if (past.size()>48) past.removeLast();
+        future.clear();
+    }
+    public void load(ShellDesign design) { commit(new State(design, List.of(0))); }
+    public boolean canUndo() { return !past.isEmpty(); }
+    public boolean canRedo() { return !future.isEmpty(); }
+    public void undo() { if (canUndo()) { future.push(state); apply(past.pop()); } }
+    public void redo() { if (canRedo()) { past.push(state); apply(future.pop()); } }
+
+    private JsonObject json() { return JsonParser.parseString(design().toJson()).getAsJsonObject(); }
+    private static JsonObject node(JsonObject root, List<Integer> path) {
+        JsonObject current = root;
+        for (int i=0; i<path.size(); i++) {
+            if (i>0) current = current.getAsJsonObject("child");
+            current = current.getAsJsonArray("layers").get(path.get(i)).getAsJsonObject();
+        }
+        return current;
+    }
+    private void save(JsonObject root, List<Integer> path) {
+        commit(new State(ShellDesign.parse(root.toString()), List.copyOf(path)));
+    }
+    public void change(Consumer<JsonObject> edit) {
+        var root = json();
+        edit.accept(node(root,state.path));
+        save(root,state.path);
+    }
+    public void changeSection(String key,Consumer<JsonObject> edit) {
+        var root=json();
+        edit.accept(root.getAsJsonObject(key));
+        save(root,state.path);
+    }
+
+    public void flash(ShellDesign.Flash flash) {
+        var d = design();
+        commit(new State(new ShellDesign(d.version(), d.name(), d.seed(), d.layers(), flash,d.launch(),d.launchSmoke(),d.burstSmoke()),state.path));
+    }
+
+    public void metadata(String name, int seed) {
+        var d=design();
+        commit(new State(new ShellDesign(1,name,seed,d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke()),state.path));
+    }
+
+    private static JsonObject fresh(boolean child) {
+        var layer = new JsonObject();
+        layer.addProperty("shape","sphere");
+        layer.addProperty("speed",child ? .48 : 1.7);
+        layer.addProperty("count",child ? 32 : 160);
+        layer.addProperty("life",child ? 35 : 55);
+        layer.add("colors",JsonParser.parseString("[\"#FFF6D1\",\"#FF9933\"]"));
+        return layer;
+    }
+    public static ShellDesign blank() {
+        return ShellDesign.parse("{\"version\":1,\"name\":\"SkyBloom\",\"layers\":["+fresh(false)+"]}");
+    }
+    public enum Action { ADD, CHILD, COPY, DELETE, UP, DOWN }
+    public void edit(Action action) {
+        JsonObject root = json();
+        var path = new ArrayList<>(state.path);
+        int i = path.removeLast();
+        JsonObject parent = node(root,path);
+        JsonArray group = (path.isEmpty()?root:parent.getAsJsonObject("child")).getAsJsonArray("layers");
+        JsonObject layer = group.get(i).getAsJsonObject();
+        switch (action) {
+            case CHILD -> {
+                if (!layer.has("child")) {
+                    var split = new JsonObject();
+                    split.addProperty("at",Math.min(20,row().layer.life()));
+                    split.addProperty("every",Math.ceilDiv(row().layer.count(),10));
+                    split.add("layers",new JsonArray());
+                    layer.add("child",split);
+                }
+                var children = layer.getAsJsonObject("child").getAsJsonArray("layers");
+                path.add(i);
+                path.add(children.size());
+                children.add(fresh(true));
+            }
+            case ADD, COPY -> {
+                path.add(group.size());
+                group.add(action==Action.COPY ? layer.deepCopy() : fresh(!state.path.subList(0,state.path.size()-1).isEmpty()));
+            }
+            case DELETE -> {
+                group.remove(i);
+                if (group.isEmpty()) {
+                    if (path.isEmpty()) throw new IllegalArgumentException("Keep one root layer");
+                    parent.remove("child");
+                } else path.add(Math.min(i, group.size()-1));
+            }
+            case UP, DOWN -> {
+                int target = i + (action==Action.UP ? -1 : 1);
+                if (target<0 || target>=group.size()) return;
+                group.set(i,group.get(target));
+                group.set(target,layer);
+                path.add(target);
+            }
+        }
+        save(root,path);
+    }
+}

@@ -1,0 +1,113 @@
+package com.tozyx.skybloom.engine;
+
+/** Local origin is the break point. The last lift embers outlive the break. */
+public final class WillowLaunch implements Effect {
+    public static final int FLIGHT = 48;
+    public static final float HEIGHT = 68;
+    private static final int TAIL = 22;
+    private final Effect payload;
+    private final SmokeTrail smoke;
+    private final ShellDesign.Flash light;
+    private final int tint;
+    private final ShellDesign.Launch launch;
+    private final int flight, trailColor, tailEnd;
+    private int age;
+
+    public WillowLaunch(long seed) {
+        this(seed,new Willow(seed,Palette.GOLD));
+    }
+
+    public WillowLaunch(long seed, Effect payload) {
+        this(seed,payload,ShellDesign.Flash.DEFAULT,0xffaa4a);
+    }
+
+    public WillowLaunch(long seed, Effect payload, ShellDesign.Flash light, int tint) {
+        this(seed,payload,light,tint,ShellDesign.Launch.DEFAULT,ShellDesign.Smoke.LIFT,ShellDesign.Smoke.BURST);
+    }
+
+    public WillowLaunch(ShellDesign design, LayeredBurst burst) {
+        this(design.seed(),burst,design.flash(),design.flashRgb(),design.launch(),design.launchSmoke(),design.burstSmoke());
+    }
+
+    private WillowLaunch(long seed,Effect payload,ShellDesign.Flash light,int tint,
+                         ShellDesign.Launch launch,ShellDesign.Smoke lift,ShellDesign.Smoke burst) {
+        this.light=light;
+        this.tint=tint;
+        this.launch=launch;
+        this.payload=payload;
+        flight=launch.ticks();
+        trailColor=launch.trailColor().equals("auto")?-1:Integer.parseInt(launch.trailColor().substring(1),16);
+        smoke=new SmokeTrail(seed,launch,lift,burst);
+        tailEnd=flight+Math.max(Math.max(lift.duration(),burst.duration()),Math.max(TAIL,light.duration()));
+    }
+
+    public float height() { return launch.height(); }
+    public int flight() { return flight; }
+    public int tailEnd() { return tailEnd; }
+    public float flash(float partial) {
+        return age<flight?0:light.energy(age-flight+Math.clamp(partial,0f,1f));
+    }
+
+    @Override public int smokeCapacity() { return smoke.capacity(); }
+    @Override public void emitSmoke(float partial, Sink sink) {
+        if (alive()) smokeAt(age+Math.clamp(partial,0f,1f),sink);
+    }
+    public void smokeAt(float time,Sink sink) {
+        smoke.emit(time,light.energy(time-flight),sink);
+    }
+
+    public int flashTint() { return tint; }
+    public boolean breakingNow() { return age==flight; }
+    public boolean alive() { return age<tailEnd || payload.alive(); }
+    public int capacity() { return payload.capacity()+2+(TAIL+1)*5; }
+
+    public void tick(ParticleWorkers workers) {
+        if (!alive()) return;
+        if (age>=flight && payload.alive()) payload.tick(workers);
+        age++;
+    }
+
+    public void emit(float partial,Sink sink) {
+        if (!alive()) return;
+        float t=Math.clamp(partial,0f,1f);
+        if (age>=flight) payload.emit(t,sink);
+        emitShell(age+t,sink);
+    }
+
+    public void sampleAt(float time,Sink sink) {
+        if (!(payload instanceof LayeredBurst layers)) throw new IllegalStateException("Not a layered design");
+        if (time>=flight) layers.sampleAt(time-flight,sink);
+        emitShell(time,sink);
+    }
+
+    private void emitShell(float time,Sink sink) {
+        if (time>=flight) {
+            float core = 1 - (time - flight) / (light.duration() * (3f/16f));
+            if (core > 0 && light.brightness() > 0)
+                sink.point(0, 0, 0, 1.15f * core, light.color().equals("auto") ? 0xfff3bb : tint,
+                    core * light.brightness());
+        } else {
+            sink.point(0, launch.position(time), 0, .38f, 0xfff6d4, 1);
+        }
+        float strength=launch.trailBrightness();
+        if (strength==0) return;
+        float top = launch.position(Math.min(time, flight));
+        for (int i = Math.min((int)time, flight - 1); i >= 0 && time - i < TAIL; i--) {
+            float elapsed = time - i;
+            float fade = 1 - elapsed / TAIL;
+            float bottom = launch.position(i);
+            int rgb = trailColor>=0 ? trailColor : Palette.GOLD.at(.12f + .86f * (1 - fade));
+            if (top > bottom) sink.draw(0, top, 0, 0, bottom, 0, .125f * fade, rgb, strength * fade * .86f);
+            for (int j = 0; j < 4; j++) {
+                double angle = (4 * i + j) * 2.399963;
+                float spread = elapsed * (.041f + .021f * j);
+                float y = bottom - .008f * elapsed * elapsed + .1f * j;
+                sink.point((float)Math.cos(angle) * spread, y, (float)Math.sin(angle) * spread,
+                    (.09f + .035f * j) * fade, rgb, strength * fade * fade);
+            }
+            top = bottom;
+        }
+    }
+}
+
+

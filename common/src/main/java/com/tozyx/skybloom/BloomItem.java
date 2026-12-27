@@ -1,0 +1,63 @@
+package com.tozyx.skybloom;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import java.util.List;
+import java.util.function.BiConsumer;
+
+public final class BloomItem extends Item {
+    public static final List<String> TYPES = List.of("willow", "peony", "saturn", "senrin", "crossette", "designer");
+    public static BiConsumer<ServerLevel, Launch> broadcast;
+    public static Runnable openEditor;
+    private final String preset;
+
+    public BloomItem(String preset) {
+        super(new Properties().stacksTo(preset.equals("designer") ? 1 : 64));
+        this.preset = preset;
+    }
+
+    public record Launch(String preset, Vec3 pad, float yaw) implements CustomPacketPayload {
+        public static final Type<Launch> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SkyBloom.ID, "launch"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Launch> CODEC = StreamCodec.of(
+            (buf, event) -> {
+                buf.writeUtf(event.preset, 32);
+                buf.writeDouble(event.pad.x).writeDouble(event.pad.y).writeDouble(event.pad.z).writeFloat(event.yaw);
+            },
+            buf -> new Launch(buf.readUtf(32), new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()), buf.readFloat()));
+
+        @Override public Type<Launch> type() { return TYPE; }
+    }
+
+    @Override public InteractionResult useOn(UseOnContext context) {
+        Vec3 pad = context.getClickLocation().relative(context.getClickedFace(), .1);
+        return activate(context.getLevel(), context.getPlayer(), context.getItemInHand(), pad);
+    }
+
+    @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        Vec3 pad = player.position().add(Vec3.directionFromRotation(0, player.getYRot())).add(0, .2, 0);
+        return new InteractionResultHolder<>(activate(level, player, stack, pad), stack);
+    }
+
+    private InteractionResult activate(Level level, Player player, ItemStack stack, Vec3 pad) {
+        if (player == null) return InteractionResult.PASS;
+        if (preset.equals("designer")) {
+            if (level.isClientSide) openEditor.run();
+        } else if (level instanceof ServerLevel server) {
+            broadcast.accept(server, new Launch(preset, pad, player.getYRot()));
+            stack.consume(1, player);
+            player.getCooldowns().addCooldown(this, 10);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+}

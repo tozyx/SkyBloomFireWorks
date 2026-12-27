@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "name": "三重牡丹",
+  "seed": 42,
+  "layers": [
+    {
+      "shape": "sphere",
+      "count": 420,
+      "speed": 2.15,
+      "colors": [
+        "#FFF4CF",
+        "#FF2958",
+        "#FF145D",
+        "#9C123D"
+      ],
+      "life": 65,
+      "trail": 9,
+      "gravity": 0.012,
+      "jitter": 0.055,
+      "size": 0.39
+    },
+    {
+      "shape": "sphere",
+      "count": 230,
+      "speed": 1.52,
+      "colors": [
+        "#FFF3BF",
+        "#FFA324",
+        "#ED511C"
+      ],
+      "life": 53,
+      "trail": 14,
+      "delay": 5,
+      "size": 0.33,
+      "gravity": 0.013
+    },
+    {
+      "shape": "sphere",
+      "count": 170,
+      "speed": 0.92,
+      "colors": [
+        "#FFFFFF",
+        "#B3FAFF",
+        "#3BAAE8"
+      ],
+      "life": 46,
+      "trail": 6,
+      "delay": 11,
+      "jitter": 0.14
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "name": "翡翠十字",
+  "seed": 42,
+  "layers": [
+    {
+      "shape": "sphere",
+      "count": 26,
+      "speed": 1.94,
+      "colors": [
+        "#FCFFDA",
+        "#34FFBA",
+        "#14C999"
+      ],
+      "life": 26,
+      "trail": 15,
+      "jitter": 0.12,
+      "gravity": 0.007,
+      "child": {
+        "at": 26,
+        "every": 1,
+        "spinStep": 137.5,
+        "layers": [
+          {
+            "shape": "cross",
+            "count": 4,
+            "speed": 0.62,
+            "colors": [
+              "#FFF9DF",
+              "#66FFBD",
+              "#34CCD4"
+            ],
+            "life": 34,
+            "trail": 14,
+            "size": 0.51,
+            "tilt": -32,
+            "roll": 30,
+            "gravity": 0.016
+          }
+        ]
+      }
+    },
+    {
+      "shape": "sphere",
+      "count": 128,
+      "speed": 0.82,
+      "colors": [
+        "#FFFFFF",
+        "#F8AA4D",
+        "#EE5533"
+      ],
+      "life": 50,
+      "delay": 7,
+      "trail": 7
+    }
+  ]
+}

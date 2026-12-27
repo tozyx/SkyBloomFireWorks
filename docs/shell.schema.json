@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SkyBloom Shell v1",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "\\S"
+    },
+    "version": {
+      "const": 1
+    },
+    "launch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "height": {"type":"number","minimum":8,"maximum":256,"default":68},
+        "speed": {"type":"number","minimum":5,"maximum":160,"default":28.33},
+        "trailColor": {"$ref":"#/$defs/tint"},
+        "trailBrightness": {"type":"number","minimum":0,"maximum":8,"default":1}
+      }
+    },
+    "launchSmoke": {"$ref":"#/$defs/smoke"},
+    "burstSmoke": {"$ref":"#/$defs/smoke"},
+    "flash": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": {"type":"string","pattern":"^(auto|#[0-9a-fA-F]{6})$","default":"auto"},
+        "brightness": {"type":"number","minimum":0,"maximum":8,"default":1},
+        "duration": {"type":"integer","minimum":1,"maximum":100,"default":16}
+      }
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": -2147483648,
+      "maximum": 2147483647,
+      "default": 42
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "$ref": "#/$defs/layer"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "name",
+    "layers"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "tint": {"type":"string","pattern":"^(auto|#[0-9a-fA-F]{6})$","default":"auto"},
+    "smoke": {
+      "type":"object",
+      "additionalProperties":false,
+      "properties":{
+        "count":{"type":"integer","minimum":0,"maximum":2048},
+        "color":{"$ref":"#/$defs/tint"},
+        "size":{"type":"number","minimum":0.1,"maximum":8,"default":1},
+        "opacity":{"type":"number","minimum":0,"maximum":1},
+        "lifetime":{"type":"integer","minimum":1,"maximum":600},
+        "spread":{"type":"number","minimum":0,"maximum":8,"default":1},
+        "rise":{"type":"number","minimum":-1,"maximum":1,"default":0.041},
+        "drift":{"type":"number","minimum":-1,"maximum":1,"default":0.062}
+      }
+    },
+    "layer": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "enum": [
+            "sphere",
+            "ring",
+            "cross",
+            "palm"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "default": 160
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 5,
+          "default": 1.6
+        },
+        "colors": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "pattern": "^#[a-fA-F0-9]{6}$"
+          }
+        },
+        "delay": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200,
+          "default": 0
+        },
+        "life": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 200,
+          "default": 55
+        },
+        "trail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60,
+          "default": 10
+        },
+        "drag": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1,
+          "default": 0.955
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5,
+          "default": 0.018
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.02,
+          "maximum": 2,
+          "default": 0.34
+        },
+        "tilt": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "default": 0
+        },
+        "roll": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "default": 0
+        },
+        "glowIntensity": { "type": "number", "minimum": 0, "maximum": 8, "default": 1 },
+        "trailBrightness": { "type": "number", "minimum": 0, "maximum": 8, "default": 1 },
+        "afterglowDecay": { "type": "number", "minimum": 0.1, "maximum": 5, "default": 1 },
+        "jitter": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.04
+        },
+        "child": {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 16
+            },
+            "every": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096,
+              "default": 1
+            },
+            "spinStep": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360,
+              "default": 0
+            },
+            "layers": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "$ref": "#/$defs/layer"
+              }
+            }
+          },
+          "required": [
+            "at",
+            "layers"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "shape",
+        "count",
+        "speed",
+        "colors"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

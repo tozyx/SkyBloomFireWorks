@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.tozyx.skybloom.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GameRendererMixin", "IrisCompositeMixin"],
+  "injectors": {"defaultRequire": 1}
+}

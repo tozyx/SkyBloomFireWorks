@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "name": "千轮菊",
+  "seed": 42,
+  "layers": [
+    {
+      "shape": "ring",
+      "count": 10,
+      "speed": 1.91,
+      "colors": [
+        "#FFF4C3",
+        "#FFB33D"
+      ],
+      "life": 23,
+      "trail": 16,
+      "jitter": 0.04,
+      "gravity": 0.006,
+      "tilt": -35,
+      "child": {
+        "at": 23,
+        "every": 1,
+        "layers": [
+          {
+            "shape": "sphere",
+            "count": 78,
+            "speed": 0.56,
+            "colors": [
+              "#FFFFEB",
+              "#FF64AF",
+              "#DF247F"
+            ],
+            "life": 39,
+            "trail": 9,
+            "gravity": 0.013,
+            "size": 0.29
+          },
+          {
+            "shape": "sphere",
+            "count": 28,
+            "speed": 0.3,
+            "colors": [
+              "#FDFFDE",
+              "#FFC547"
+            ],
+            "life": 36,
+            "trail": 5,
+            "delay": 4,
+            "size": 0.25
+          }
+        ]
+      }
+    },
+    {
+      "shape": "sphere",
+      "count": 145,
+      "speed": 0.98,
+      "colors": [
+        "#FFF9DE",
+        "#FFD048",
+        "#F17727"
+      ],
+      "delay": 20,
+      "life": 48,
+      "trail": 13
+    }
+  ]
+}
