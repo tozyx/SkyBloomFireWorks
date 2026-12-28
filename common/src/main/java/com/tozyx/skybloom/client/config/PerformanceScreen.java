@@ -24,12 +24,41 @@ public final class PerformanceScreen extends Screen {
     private Button targetButton;
     private boolean error;
 
-    private PerformanceScreen() { super(Component.literal(tr("settings.title"))); }
+    private final Screen parent;
+    // Installed only by Sodium's optional client entry point. No Sodium types on the fallback path.
+    static java.util.function.Function<Screen, Screen> sodiumPage;
+
+    private PerformanceScreen(Screen parent) {
+        super(Component.literal(tr("settings.title")));
+        this.parent = parent;
+    }
+
+    public static Screen create(Screen parent) {
+        if (sodiumPage != null) {
+            try {
+                Screen screen = sodiumPage.apply(parent);
+                if (screen != null) return screen;
+            } catch (RuntimeException | LinkageError ex) {
+                LogUtils.getLogger().warn("Cannot open Sodium settings, using SkyBloom settings", ex);
+            }
+        }
+        return new PerformanceScreen(parent);
+    }
+
+    @Override public void onClose() {
+        minecraft.setScreen(parent);
+    }
 
     public static int open() {
         var mc = Minecraft.getInstance();
-        mc.tell(() -> { if (mc.level != null) mc.setScreen(new PerformanceScreen()); });
+        mc.tell(() -> { if (mc.level != null) mc.setScreen(create(null)); });
         return 1;
+    }
+
+    static Component targetLabel(int target) {
+        if (target != AUTO) return Component.literal(target + " FPS");
+        if (Minecraft.getInstance().level == null) return Component.translatable("gui.skybloom.settings.auto");
+        return Component.translatable("gui.skybloom.settings.auto_fps", Preview.automaticTarget());
     }
 
     private static int next(int[] values, int value) {
@@ -42,12 +71,12 @@ public final class PerformanceScreen extends Screen {
         targetButton.active = draft.adaptive;
     }
 
-    private Button option(int side,int row,Supplier<String> text,Runnable action,String hint) {
+    private Button option(int side,int row,Supplier<String> text,Runnable action,String key) {
         var b = addRenderableWidget(Button.builder(Component.literal(text.get()), ignored -> {
             action.run();
             refresh();
         }).bounds(x+side*(col+8),y+41+row*22,col,20)
-          .tooltip(Tooltip.create(Component.literal(hint))).build());
+          .tooltip(Tooltip.create(SettingImpact.forKey(key).tooltip(key))).build());
         labels.add(() -> b.setMessage(Component.literal(text.get())));
         return b;
     }
@@ -59,34 +88,33 @@ public final class PerformanceScreen extends Screen {
         x = (width-w)/2;
         y = (height-228)/2;
         option(0,0,()->tr("settings.preset")+tr(NAMES[draft.preset()]),
-            ()->draft.preset((draft.preset()+1)%4),tr("settings.preset_hint"));
+            ()->draft.preset(draft.preset()==4 ? 0 : (draft.preset()+1)%4),"preset");
         option(0,1,()->tr("settings.shells",draft.maxShells),
-            ()->draft.maxShells=next(SHELLS,draft.maxShells),tr("settings.shells_hint"));
+            ()->draft.maxShells=next(SHELLS,draft.maxShells),"shells");
         option(0,2,()->tr("settings.budget")+String.format(java.util.Locale.ROOT,"%,d",draft.instances),
-            ()->draft.instances=next(BUDGETS,draft.instances),tr("settings.budget_hint"));
+            ()->draft.instances=next(BUDGETS,draft.instances),"budget");
         option(0,3,()->tr("settings.adaptive")+(draft.adaptive?tr("settings.on"):tr("settings.off")),
-            ()->draft.adaptive=!draft.adaptive,tr("settings.adaptive_hint"));
-        targetButton=option(0,4,()->tr("settings.target")+draft.target+" FPS",
-            ()->draft.target=next(TARGETS,draft.target),tr("settings.target_hint"));
+            ()->draft.adaptive=!draft.adaptive,"adaptive");
+        targetButton=option(0,4,()->tr("settings.target")+targetLabel(draft.target).getString(),
+            ()->draft.target=next(TARGETS,draft.target),"target");
         option(1,0,()->tr("settings.embers")+draft.embers+"%",
-            ()->draft.embers=next(DENSITY,draft.embers),tr("settings.embers_hint"));
+            ()->draft.embers=next(DENSITY,draft.embers),"embers");
         option(1,1,()->tr("settings.smoke")+draft.smoke+"%",
-            ()->draft.smoke=next(DENSITY,draft.smoke),tr("settings.smoke_hint"));
+            ()->draft.smoke=next(DENSITY,draft.smoke),"smoke");
         option(1,2,()->tr("settings.trails")+new String[]{tr("settings.full"),tr("settings.two"),tr("settings.three")}[draft.trailStep-1],
-            ()->draft.trailStep=draft.trailStep%3+1,tr("settings.trails_hint"));
+            ()->draft.trailStep=draft.trailStep%3+1,"trails");
         option(1,3,()->tr("settings.reflection")+new String[]{tr("settings.off"),tr("settings.half"),tr("settings.full")}[draft.reflection],
-            ()->draft.reflection=(draft.reflection+1)%3,tr("settings.reflection_hint"));
+            ()->draft.reflection=(draft.reflection+1)%3,"reflection");
         option(1,4,()->tr("settings.flash")+(draft.flash?tr("settings.on"):tr("settings.off")),
-            ()->draft.flash=!draft.flash,tr("settings.flash_hint"));
+            ()->draft.flash=!draft.flash,"flash");
         option(0,5,()->tr("settings.warmup")+tr(draft.warmup.label),
-            ()->draft.warmup=draft.warmup.next(),tr("settings.warmup_hint"));
+            ()->draft.warmup=draft.warmup.next(),"warmup");
         option(1,5,()->tr("settings.debug")+(draft.diagnostics()?tr("settings.on"):tr("settings.off")),this::toggleDebug,
-            tr("settings.debug_hint"));
+            "debug");
         int third=(w-12)/3;
         addRenderableWidget(Button.builder(Component.literal(tr("settings.defaults")),b->{
-            boolean disabled = !draft.diagnostics();
             draft = new PerformanceConfig();
-            if (disabled && draft.diagnostics()) draft.debug = false;
+            draft.debug = false;
             refresh();
         }).bounds(x,y+200,third,20).build());
         addRenderableWidget(Button.builder(Component.literal(tr("settings.cancel")),b->onClose())

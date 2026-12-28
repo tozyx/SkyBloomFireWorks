@@ -3,6 +3,9 @@ package com.tozyx.skybloom.neoforge;
 import com.tozyx.skybloom.SkyBloom;
 import com.tozyx.skybloom.client.command.ClientCommands;
 import com.tozyx.skybloom.client.config.ClientDiagnostics;
+import com.tozyx.skybloom.client.config.PerformanceScreen;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import com.tozyx.skybloom.client.editor.DesignLibrary;
 import com.tozyx.skybloom.client.editor.DesignerScreen;
 import com.tozyx.skybloom.client.launch.LauncherScreen;
@@ -32,6 +35,9 @@ public final class SkyBloomNeoForgeClient {
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
+        IConfigScreenFactory factory = (container, parent) -> PerformanceScreen.create(parent);
+        ModList.get().getModContainerById(SkyBloom.ID).orElseThrow()
+            .registerExtensionPoint(IConfigScreenFactory.class, factory);
         ClientDiagnostics.initialize(!FMLEnvironment.production);
         CustomShell.send = PacketDistributor::sendToServer;
         BloomItem.openEditor = DesignerScreen::open;

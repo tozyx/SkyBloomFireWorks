@@ -95,7 +95,14 @@ public final class DesignerScreen extends Screen {
         int minimum=pixelsWide>=840 && pixelsHigh>=480 ? 2 : 1;
         int fit=Math.max(minimum,Math.min(pixelsWide/480,pixelsHigh/300));
         int readable=Math.max(2,Math.min(pixelsWide/800,pixelsHigh/450));
-        return Math.min(fit,Math.max(preferred,readable));
+        int scale=Math.min(fit,Math.max(preferred,readable));
+        // Unifont uses half-unit pixels. An odd scale gives Chinese strokes uneven widths.
+        // Keep an even GUI preference when the compact layout can accommodate it.
+        if (preferred>=4 && preferred%2==0 && scale%2!=0 && scale>1) {
+            int compactFit=Math.min(pixelsWide/420,pixelsHigh/240);
+            return scale<preferred && compactFit>=scale+1 ? scale+1 : scale-1;
+        }
+        return scale;
     }
 
     @Override protected void init() {

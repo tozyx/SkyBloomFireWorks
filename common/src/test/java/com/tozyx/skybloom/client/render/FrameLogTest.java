@@ -43,7 +43,9 @@ class FrameLogTest {
             var frames = Files.readAllLines(paths.stream().filter(f -> f.toString().endsWith("-frames.csv")).findFirst().orElseThrow());
             assertEquals(3,frames.size());
             assertTrue(frames.get(2).startsWith("10.0,15.0,0,"));
-            assertTrue(frames.get(2).endsWith(",,,"));
+            assertEquals(frames.getFirst().split(",",-1).length,frames.get(2).split(",",-1).length);
+            assertTrue(frames.getFirst().contains("display_age_ms"));
+            assertTrue(frames.getFirst().contains("job_cpu_ms"));
         }
     }
 }

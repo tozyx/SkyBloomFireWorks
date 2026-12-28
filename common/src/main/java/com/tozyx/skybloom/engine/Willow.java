@@ -7,7 +7,8 @@ public final class Willow implements Effect {
     private final int count,trail,ring,duration,densityLimit;
     private final float drag,gravity,glow,tailBrightness,decay;
     private final float[] x,y,z,vx,vy,vz,life,width;
-    private final float[] initialX,initialY,initialZ,tailFade;
+    private final float[] initialX,initialY,initialZ,tailFade,tailFraction;
+    private final int[] tailRow, retained;
     private final float ox,oy,oz;
     private final Curve curve;
     interface Curve { void write(int t,int index,float[] x,float[] y,float[] z); }
@@ -60,6 +61,9 @@ public final class Willow implements Effect {
         trail=layer==null?39:layer.trail();
         ring=trail+2;
         tailFade=new float[trail];
+        tailFraction=new float[trail];
+        tailRow=new int[trail];
+        retained=new int[trail];
         duration=(layer==null?117:layer.life())+trail;
         densityLimit=layer==null?100:layer.embers();
         drag=layer==null?.944f:layer.drag();
@@ -89,6 +93,17 @@ public final class Willow implements Effect {
         }
         while (age<tick) tick(null);
         emit(time-tick,sink);
+    }
+
+    int forecast(int time) {
+        // Integer tick distribution, including the tail left by extinguished branches.
+        int heads=0, segments=0;
+        for (float duration : life) {
+            if (time<duration) heads++;
+            int liveEnd=Math.min(time+1,(int)Math.ceil(duration));
+            segments+=Math.max(0,liveEnd-Math.max(0,time+1-trail));
+        }
+        return heads+segments+(int)(segments*(.0075*densityLimit));
     }
 
     @Override public int capacity() { return count * (1 + 2 * trail); }
@@ -124,9 +139,15 @@ public final class Willow implements Effect {
         int next=(age+1)%ring*count;
         int last = Math.min(trail-1,age);
         int head = age % ring * count;
-        // All branches share this frame's decay curve, including custom long-exposure crowns.
+        // Every branch uses the same circular history. Plan offsets once per shell
+        // instead of taking two remainders for every segment of every branch.
+        int samples=0;
         for (int j=0;j<=last;j++) {
-            float remaining=1-(j+t)/trail;
+            tailRow[j]=(age-j)%ring*count;
+            if (j!=last && j%step!=0) continue;
+            retained[samples++]=j;
+            tailFraction[j]=(j+t)/trail;
+            float remaining=1-tailFraction[j];
             tailFade[j]=decay==1?remaining:(float)Math.pow(remaining,decay);
         }
         for (int i = 0; i < count; i++) {
@@ -140,12 +161,21 @@ public final class Willow implements Effect {
                     Math.min(1, (1 - burn) * 5)*glow);
             }
             if (tailBrightness==0) continue;
-            for (int j = 0; j <= last; j++) {
-                int tick = age - j;
-                // Connect the retained endpoints rather than dropping disconnected segments.
-                if (step>1 && j!=last && j%step!=0 && tick<life[i]) continue;
-                int k = tick % ring * count + i;
-                float tail = (j + t) / trail;
+            int first=0;
+            if (age>=life[i]) {
+                // The old loop advanced through all zero-fuel ticks. Keep its final
+                // anchor, even if it falls between two retained samples.
+                int dead=age-(int)Math.ceil(life[i]);
+                if (dead>=last) continue;
+                int anchor=tailRow[dead]+i;
+                px=ox+x[anchor]; py=oy+y[anchor]; pz=oz+z[anchor];
+                first=dead/step+1;
+            }
+            for (int sample=first; sample<samples; sample++) {
+                int j=retained[sample];
+                int tick=age-j;
+                int k=tailRow[j]+i;
+                float tail=tailFraction[j];
                 float fuel = Math.clamp((life[i] - tick) / 16, 0f, 1f);
                 if (fuel > 0 && (j != 0 || t > 0)) {
                     float fade = tailFade[j] * fuel * tailBrightness;
@@ -154,7 +184,7 @@ public final class Willow implements Effect {
                     sink.draw(px, py, pz, (ox+x[k]), (oy+y[k]), (oz+z[k]), size * .32f, color, fade * .42f);
                     // Independent square sparks hang briefly behind the falling stars.
                     int hash = (i * 733 + tick * 1999) * 0x45d9f3b;
-                    if (flickers!=null && (hash & 3) != 0 && (density==100 || (hash >>> 16)%100<density)) {
+                    if (flickers!=null && (hash & 3) != 0 && (hash >>> 16)%100<density) {
                         float flicker = flickers[hash & 255];
                         float jitter = (((hash >>> 8) & 255) / 255f - .5f) * tail;
                         sink.point((ox+x[k]) + jitter, (oy+y[k]) - tail * tail * 2, (oz+z[k]),

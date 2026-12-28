@@ -11,6 +11,15 @@ final class AdaptiveQuality {
         elapsed = 0;
     }
 
+    // Prediction can raise quality reduction, but never overrides a stronger
+    // measured response. Recovery still requires consecutive fast windows.
+    void anticipate(int minimum) {
+        if (minimum<=level) return;
+        level=Math.min(2,minimum);
+        frames=slow=fast=recoveryWindows=0;
+        elapsed=0;
+    }
+
     void sample(long nanos, int target, boolean active) {
         if (!active) { reset(); return; }
         if (nanos<=0 || nanos>150_000_000L) return;

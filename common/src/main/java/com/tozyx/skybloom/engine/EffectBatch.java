@@ -40,6 +40,7 @@ public final class EffectBatch<T extends EffectBatch.Entry> implements Effect, E
     public float relativeX(Entry e) { return (float)(e.x() - eyeX); }
     public float relativeY(Entry e) { return (float)(e.y() - eyeY); }
     public float relativeZ(Entry e) { return (float)(e.z() - eyeZ); }
+    public void recordDisplayed(int sparks,int smoke) { drawn=sparks; clouds=smoke; }
     public void recordPackedSparks(int count) { drawn = count; }
     private int drawn, clouds;
 

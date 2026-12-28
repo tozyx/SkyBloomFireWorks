@@ -35,7 +35,7 @@ import org.lwjgl.opengl.GL;
 import static com.tozyx.skybloom.client.UiText.tr;
 
 /** Shared client playback for commands, the designer and network launches. */
-public final class Preview implements EffectBatch.Entry {
+public final class Preview implements AsyncPacking.Source {
     private static final EffectBatch<Preview> batch = new EffectBatch<>();
     private static final ArrayList<Preview> lights = new ArrayList<>();
     private static ClientLevel level;
@@ -45,6 +45,13 @@ public final class Preview implements EffectBatch.Entry {
     private static ClientLevel recording;
     private static ClientLevel startupWorld;
     private static final AdaptiveQuality adaptive = new AdaptiveQuality();
+    private static final AutoFrameTarget autoTarget = new AutoFrameTarget();
+    private static int lastTarget;
+    private static final boolean FORECAST_ENABLED = !Boolean.getBoolean("skybloom.disableForecast");
+    private static final LoadForecast forecast = new LoadForecast();
+    private static boolean forecastDirty = true;
+
+    public static int automaticTarget() { return autoTarget.fps(); }
     private static final java.nio.file.Path settingsFile = Minecraft.getInstance().gameDirectory.toPath()
         .resolve("config/skybloom/performance.json");
     private static PerformanceConfig settings = loadSettings();
@@ -69,7 +76,9 @@ public final class Preview implements EffectBatch.Entry {
             metrics.startup.finish();
             hudHidden = false;
         }
+        renderer.invalidate();
         settings = draft.copy();
+        if (workers!=null) workers.diagnostics(settings.diagnostics());
         LauncherEntity.traceLaunches = settings.diagnostics();
         batch.limits(settings.maxShells(),settings.instances());
         appliedLevel = -1;
@@ -84,7 +93,10 @@ public final class Preview implements EffectBatch.Entry {
     }
 
     private static void ensureWorkers() {
-        if (workers == null) workers = new ParticleWorkers(Math.clamp(Runtime.getRuntime().availableProcessors()-1,1,6));
+        if (workers == null) {
+            workers = new ParticleWorkers(Math.clamp(Runtime.getRuntime().availableProcessors()-1,1,6));
+            workers.diagnostics(settings.diagnostics());
+        }
         renderer.workers = workers;
     }
 
@@ -121,6 +133,7 @@ public final class Preview implements EffectBatch.Entry {
         var mc = Minecraft.getInstance();
         long now = System.nanoTime();
         if (startupWorld != mc.level) {
+            autoTarget.reset(now);
             LauncherEntity.traceLaunches = settings.diagnostics();
             startupWorld = mc.level;
             if (startupWorld == null) metrics.startup.finish();
@@ -132,6 +145,7 @@ public final class Preview implements EffectBatch.Entry {
         var world = mc.isPaused() || !mc.isWindowActive() ? null : mc.level;
         int mode = world == null ? -1 : !ShaderPack.enabled() ? 0 : ShaderPack.photon() ? 2 : 1;
         boolean switched = shaderMode>=0 && mode>=0 && mode!=shaderMode;
+        if (switched) renderer.invalidate();
         if (world != recording || mode != shaderMode) {
             resetRecording();
             recording = world;
@@ -149,8 +163,29 @@ public final class Preview implements EffectBatch.Entry {
             dispatch = System.nanoTime()-start;
         }
         metrics.startup.frame(now,visible,mode,warmup,action,dispatch,active ? batch.entries().size() : 0);
-        if (world == null) return;
-        adaptive.sample(now-lastFrame,settings.target(),settings.adaptive() && active && previousActive);
+        if (world == null) {
+            autoTarget.interrupt();
+            return;
+        }
+        int limit = mc.options.framerateLimit().get();
+        if (limit >= net.minecraft.client.Options.UNLIMITED_FRAMERATE_CUTOFF) limit = 0;
+        var window = mc.getWindow();
+        // Sample independently of diagnostics and of the selected mode, so switching to
+        // Auto can use a recent measurement. Never sample a menu, warmup or active batch.
+        autoTarget.sample(now, visible && !active && action == WarmupPlan.Action.NONE && !warmup.busy(),
+            limit, mc.options.enableVsync().get(), mode, window.getWidth(), window.getHeight());
+        int target = settings.target() == PerformanceConfig.AUTO ? autoTarget.fps() : settings.target();
+        if (target != lastTarget) {
+            adaptive.reset();
+            lastTarget = target;
+        }
+        if (active && forecastDirty && (settings.diagnostics() || (FORECAST_ENABLED && settings.adaptive()))) {
+            forecast.refresh(batch.entries());
+            forecastDirty=false;
+        }
+        int predicted=active && settings.adaptive() && FORECAST_ENABLED ? forecast.level(target,mode==2 && settings.reflection(0)>0) : 0;
+        adaptive.sample(now-lastFrame,target,settings.adaptive() && active && previousActive);
+        if (active && settings.adaptive()) adaptive.anticipate(predicted);
         previousActive = active;
         lastFrame = now;
         if (appliedLevel != adaptive.level()) {
@@ -159,7 +194,8 @@ public final class Preview implements EffectBatch.Entry {
         }
         if (!settings.diagnostics()) return;
         metrics.begin(active ? batch.entries().size() : 0);
-        if (active) metrics.quality(settings.adaptive() ? settings.target() : 0, appliedLevel,
+        if (active) metrics.forecast(forecast.peak,forecast.ahead,predicted);
+        if (active) metrics.quality(settings.adaptive() ? target : 0, appliedLevel,
             batch.detail(),reflection(),warmup.state());
     }
 
@@ -169,7 +205,10 @@ public final class Preview implements EffectBatch.Entry {
         metrics.drawn(path, batch.drawn(), batch.clouds(), drawNanos);
         if (!fallback) metrics.packing(renderer.packNanos, renderer.uploadNanos, renderer.parallel,
             renderer.uploadMode(), renderer.drawRanges());
-        if (!fallback) metrics.workers(renderer.timing());
+        if (!fallback) {
+            metrics.workers(renderer.timing());
+            metrics.pipeline(renderer.pipeline);
+        }
     }
     private static boolean hudHidden;
     private static int ticks;
@@ -177,6 +216,10 @@ public final class Preview implements EffectBatch.Entry {
     private float energy;
     private final Vec3 center;
     private final Effect burst;
+    private final AsyncPacking.Replay replay;
+    private int age;
+    @Override public int age() { return age; }
+    @Override public AsyncPacking.Replay replay() { return replay; }
     private static final SparkRenderer renderer = new SparkRenderer();
     private static ParticleWorkers workers;
     private static boolean fallback;
@@ -228,7 +271,7 @@ public final class Preview implements EffectBatch.Entry {
             for (Preview item : lights) {
                 int tint = item.burst instanceof WillowLaunch shell ? shell.flashTint() : 0;
                 environment.draw(level, f.camera, f.view, f.projection, item.center.subtract(f.camera.getPosition()),
-                    settings.flash() ? item.energy : 0, tint, config, main.getDepthTextureId(), main.width, main.height, renderer, mirror);
+                    settings.flash() ? item.energy : 0, tint, config, main.getDepthTextureId(), main.width, main.height, renderer, mirror, lights.size());
                 mirror = false;
             }
         } catch (RuntimeException e) {
@@ -245,7 +288,7 @@ public final class Preview implements EffectBatch.Entry {
         try {
             hdrDrawn = PhotonTarget.render(() -> {
                 metrics.stamp(FrameLog.MAIN);
-                renderer.drawHdr(batch, f.partial, f.view, f.projection);
+                renderer.drawWorld(batch, f.partial, f.view, f.projection, true, f.camera.getPosition());
                 metrics.stamp(FrameLog.MAIN+1);
             }, () -> illuminatePhoton(f));
             if (hdrDrawn) submitted("photon", start);
@@ -318,6 +361,7 @@ public final class Preview implements EffectBatch.Entry {
     public double z() { return center.z; }
 
     @Override public void afterTick() {
+        age++;
         if (burst instanceof WillowLaunch shell && shell.breakingNow()) {
             double distance = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(center);
             blastDelay = (int) Math.round(distance * 20 / 343);
@@ -344,13 +388,14 @@ public final class Preview implements EffectBatch.Entry {
         workers = null;
     }
 
-    private Preview(Vec3 center, Effect effect) {
+    private Preview(Vec3 center, Effect effect, java.util.function.Supplier<Effect> factory) {
+        replay = new AsyncPacking.Replay(factory,center.x,center.y,center.z);
         burst = effect;
         this.center = center;
     }
 
     public static int stress(int count) {
-        return launch(new Burst(count, 42L), 32);
+        return launch(() -> new Burst(count, 42L), 32);
     }
 
     // Local commands only. Editor playback and network launches have their own seeds.
@@ -457,20 +502,24 @@ public final class Preview implements EffectBatch.Entry {
     private static int launchAt(ShellDesign design, Vec3 pad, float yaw, long seed,int tilt) {
         var mc = Minecraft.getInstance();
         if (mc.level == null) return 0;
-        var shell = design == null ? new WillowLaunch(seed)
-            : new WillowLaunch(design, new LayeredBurst(design, yaw, seed), seed);
-        shell.aim(yaw,tilt);
-        Preview item = new Preview(pad.add(shell.travelX(),shell.height(),shell.travelZ()),shell);
+        java.util.function.Supplier<WillowLaunch> factory = () -> {
+            var shell = design == null ? new WillowLaunch(seed)
+                : new WillowLaunch(design, new LayeredBurst(design, yaw, seed), seed);
+            shell.aim(yaw,tilt);
+            return shell;
+        };
+        var shell = factory.get();
+        Preview item = new Preview(pad.add(shell.travelX(),shell.height(),shell.travelZ()),shell,factory::get);
         if (!start(mc.level, item)) return 0;
         item.play(pad, SoundEvents.FIREWORK_ROCKET_LAUNCH, .78f);
         return 1;
     }
 
-    private static int launch(Effect effect, double distance) {
+    private static int launch(java.util.function.Supplier<Effect> factory, double distance) {
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return 0;
         Vec3 center = mc.player.getEyePosition().add(mc.player.getLookAngle().scale(distance));
-        return start(mc.level, new Preview(center, effect)) ? 1 : 0;
+        return start(mc.level, new Preview(center, factory.get(), factory)) ? 1 : 0;
     }
 
     private static boolean start(ClientLevel world, Preview item) {
@@ -482,14 +531,19 @@ public final class Preview implements EffectBatch.Entry {
         ensureWorkers();
         batch.limits(settings.maxShells(),settings.instances());
         if (!batch.alive()) {
+            renderer.invalidate();
             config = EnvironmentConfig.load();
             previousActive = false;
         }
-        return batch.add(item);
+        boolean accepted=batch.add(item);
+        if (accepted) forecastDirty=true;
+        return accepted;
     }
 
     public static int clear() {
         launches = blasts = muzzleCount = 0;
+        renderer.invalidate();
+        forecastDirty=true;
         batch.clear();
         previousActive = false;
         lights.clear();
@@ -550,6 +604,7 @@ public final class Preview implements EffectBatch.Entry {
         if (batch.alive() && !mc.isPaused()) {
             long start = System.nanoTime();
             batch.tick(workers);
+            forecastDirty=true;
             tickNanos = System.nanoTime() - start;
             metrics.tick(tickNanos);
             if (!batch.alive()) {
@@ -586,7 +641,7 @@ public final class Preview implements EffectBatch.Entry {
             try {
                 if (!GL.getCapabilities().OpenGL33 && !GL.getCapabilities().GL_ARB_instanced_arrays)
                     throw new IllegalStateException("No instanced arrays support");
-                renderer.draw(batch, partial, view, projection);
+                renderer.drawWorld(batch, partial, view, projection, false, camera.getPosition());
                 metrics.stamp(FrameLog.MAIN+1);
                 submitted("instanced", start);
                 return;

@@ -56,7 +56,7 @@ public final class LayeredBurst implements Effect {
         final float x,y,z;
         final float[] travel, drop, vx, vy, vz, tailEnergy;
         final Palette palette;
-        final int[] tailColors;
+        final int[] tailColors, tailTicks;
         final float[] rotationX,rotationY;
         final double cos,sin;
 
@@ -70,6 +70,7 @@ public final class LayeredBurst implements Effect {
             this.z = z;
             palette = Palette.from(l.colors());
             tailColors = new int[l.trail()];
+            tailTicks = new int[l.trail()];
             // Drag and gravity are shared by the whole layer, so only two scalar tables are needed.
             travel = new float[l.life()+1];
             drop = new float[travel.length];
@@ -204,7 +205,10 @@ public final class LayeredBurst implements Effect {
             float brightness = layer.glowIntensity() * Math.min(1, (life-t)/6);
             // All stars in this group have the same age. Evaluate the curve once per segment.
             int end = layer.trailBrightness() == 0 ? tick : Math.max(-1, (int)Math.floor(t-trail));
+            int samples = 0;
             for (int j = tick; j > end; j--) {
+                if (j != end+1 && (tick-j)%step != 0) continue;
+                tailTicks[samples++] = j;
                 float u = Math.max(0, 1 - (t-j)/trail);
                 float decay = layer.afterglowDecay() == 1 ? u : (float)Math.pow(u, layer.afterglowDecay());
                 tailColors[tick-j] = colorTable==null?palette.at((float)j/life):colorTable[j];
@@ -230,8 +234,8 @@ public final class LayeredBurst implements Effect {
                     pulse=(float)(.12+.88*wave*wave*wave);
                 }
                 if (t < life && brightness > 0) sink.point(px,py,pz,layer.size(),head,brightness*pulse);
-                for (int j = tick; j > end; j--) {
-                    if (step>1 && j!=end+1 && (tick-j)%step!=0) continue;
+                for (int sample = 0; sample < samples; sample++) {
+                    int j = tailTicks[sample];
                     float qx = x + dx(i,j)*travel[j], qy = y + dy(i,j)*travel[j]-drop[j], qz = z + dz(i,j)*travel[j];
                     if (layer.star()==ShellDesign.Star.bees) {
                         qx+=layer.beeRange()*StarMotion.bee(phases[i],j,0,0);
@@ -245,6 +249,24 @@ public final class LayeredBurst implements Effect {
                 }
             }
         }
+    }
+
+    // Estimate full-detail instances at one shared instant. Compiled groups already
+    // contain each nested split's absolute delay and multiplicity.
+    int forecast(int time) {
+        int total=0;
+        for (Group g : groups) {
+            var l=g.layer;
+            int t=time-g.start;
+            if (l.hidden() || t<0 || t>=l.life()+l.trail()) continue;
+            int live=t<l.life() ? 1 : 0;
+            int segments=l.trailBrightness()==0 ? 0 : Math.min(t+1,l.trail())-Math.max(0,t-l.life()+1);
+            int n=l.count();
+            total+=n*(live+segments);
+            if (g.willow!=null) total+=(int)(n*segments*(.0075*l.embers()));
+            if (l.star()==ShellDesign.Star.crackle) total+=live*n*4;
+        }
+        return total;
     }
 
     public int duration() { return duration; }

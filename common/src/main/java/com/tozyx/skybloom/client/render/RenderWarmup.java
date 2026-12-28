@@ -1,5 +1,6 @@
 package com.tozyx.skybloom.client.render;
 
+import com.tozyx.skybloom.client.config.PerformanceConfig;
 import com.tozyx.skybloom.client.config.PerformanceConfig.Warmup;
 import com.tozyx.skybloom.engine.*;
 import java.nio.ByteBuffer;
@@ -38,6 +39,9 @@ final class RenderWarmup {
                 if (cancelled) return;
                 if (current==null) work = current = new Work();
                 if (cancelled) return;
+                // Exercise alternate packing paths before the first crowded display.
+                // Keep the same number of jobs and the same cancellation policy.
+                current.batch.detail(current.details[completed % current.details.length]);
                 current.batch.camera(0,0,0);
                 current.frame.build(current.batch,(completed%10)*.1f,current.data,true,true,workers);
                 completed++;
@@ -67,9 +71,12 @@ final class RenderWarmup {
     private final class Work {
         final EffectBatch<Shell> batch = new EffectBatch<>();
         final SparkFrame frame = new SparkFrame();
+        final Effect.Detail[] details = new Effect.Detail[4];
         final java.nio.FloatBuffer data;
 
         Work() {
+            var config = new PerformanceConfig();
+            for (int i=0; i<details.length; i++) details[i] = config.detail(i);
             for (int i=0; i<mode.shells && !cancelled; i++) {
                 var willow = new WillowLaunch(341+i);
                 for (int t=0; t<93; t++) willow.tick(null);

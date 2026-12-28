@@ -9,7 +9,15 @@ architectury {
 
 apply from: rootProject.file('gradle/scripts/platform.gradle')
 
+repositories {
+    maven {
+        url = "https://maven.terraformersmc.com/releases"
+        content { includeModule "com.terraformersmc", "modmenu" }
+    }
+}
+
 dependencies {
+    modCompileOnly("com.terraformersmc:modmenu:11.0.3") { transitive = false }
     modImplementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
     modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     common(project(path: ':common', configuration: 'namedElements')){ transitive = false }

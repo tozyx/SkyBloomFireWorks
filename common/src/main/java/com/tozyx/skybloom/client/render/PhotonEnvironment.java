@@ -92,7 +92,7 @@ final class PhotonEnvironment implements AutoCloseable {
     private int loc(String name) { return glGetUniformLocation(program,name); }
 
     void draw(ClientLevel world, Camera camera, Matrix4f view, Matrix4f projection,
-              Vec3 source, float flash, int tint, EnvironmentConfig config, int depth, int width, int height, SparkRenderer renderer, boolean mirrorPass) {
+              Vec3 source, float flash, int tint, EnvironmentConfig config, int depth, int width, int height, SparkRenderer renderer, boolean mirrorPass, int lightCount) {
         if (!mirrorPass && flash<=0) return;
         Vec3 eye=camera.getPosition();
         int iris=glGetInteger(GL_CURRENT_PROGRAM), oldUnit=glGetInteger(GL_ACTIVE_TEXTURE);
@@ -131,6 +131,7 @@ final class PhotonEnvironment implements AutoCloseable {
                 if (eligible && wet) {
                     // Instance positions already include camera-relative shell offsets.
                     model = new Matrix4f(view).translate(0, (float)(2*(plane-eye.y)), 0).scale(1,-1,1);
+                    model = renderer.reflectedModel(model);
                     int visible = renderer.mirror.select(model, projection, rh);
                     Preview.metrics.mirror(renderer.mirror.total, visible);
                     reflect = visible > 0;
@@ -173,6 +174,7 @@ final class PhotonEnvironment implements AutoCloseable {
                 glUniform1i(loc("hasWater"),waterInput && wet ? 1:0);
                 glUniform1i(loc("hasMirror"),reflect?1:0);
                 glUniform1f(loc("flash"),flash);
+                glUniform1f(loc("gainExponent"),1f / Math.max(1, lightCount));
                 glUniform3f(loc("tint"),((tint>>16)&255)/255f,((tint>>8)&255)/255f,(tint&255)/255f);
                 glUniform1f(loc("plane"),plane);
                 glUniform1f(loc("reflectionBrightness"),config.reflectionBrightness());

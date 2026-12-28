@@ -13,8 +13,18 @@ class EditorPresentationTest {
         assertEquals(2,DesignerScreen.pixelScale(1920,1012,1));
         assertEquals(2,DesignerScreen.pixelScale(854,480,2));
         assertEquals(1,DesignerScreen.pixelScale(640,360,1));
-        assertEquals(3,DesignerScreen.pixelScale(1920,1080,4));
+        assertEquals(3,DesignerScreen.pixelScale(1920,1080,3));
         assertEquals(4,DesignerScreen.pixelScale(3840,2160,1));
+    }
+
+    @Test void evenGuiScaleKeepsHalfUnitGlyphPixelsAligned() {
+        assertEquals(4,DesignerScreen.pixelScale(1920,1012,4));
+        assertEquals(4,DesignerScreen.pixelScale(1920,1080,4));
+        assertEquals(4,DesignerScreen.pixelScale(1680,960,4));
+        assertEquals(2,DesignerScreen.pixelScale(1679,960,4));
+        assertEquals(2,DesignerScreen.pixelScale(1680,959,4));
+        assertEquals(2,DesignerScreen.pixelScale(1600,900,4));
+        assertEquals(1,DesignerScreen.pixelScale(640,360,4));
     }
 
     private JsonObject language(String locale) throws IOException {

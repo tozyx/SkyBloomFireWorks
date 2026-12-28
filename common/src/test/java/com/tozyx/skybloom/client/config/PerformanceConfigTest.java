@@ -34,7 +34,16 @@ class PerformanceConfigTest {
     @Test void defaultsPresetsAndAtomicSave(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("skybloom/performance.json");
         var config = PerformanceConfig.read(file);
-        assertFalse(config.adaptive);
+        assertTrue(config.adaptive);
+        assertEquals(PerformanceConfig.AUTO, config.target);
+        config.save(file);
+        assertEquals(PerformanceConfig.AUTO, PerformanceConfig.read(file).target);
+        config.target = 60;
+        config.save(file);
+        assertEquals(60, PerformanceConfig.read(file).target);
+        config.adaptive = false;
+        config.save(file);
+        assertFalse(PerformanceConfig.read(file).adaptive);
         assertEquals(2,config.preset());
         assertEquals(Effect.Detail.FULL,config.detail(0));
         config.adaptive = true;

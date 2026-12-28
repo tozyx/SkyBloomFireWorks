@@ -78,7 +78,7 @@ public final class MirrorSmoke {
             String row = Files.readAllLines(frame).get(2);
             System.out.println("Mirror timing CSV: "+row);
             String[] cells = row.split(",",-1);
-            if (cells.length != 32 || !cells[31].equals("1.0|2.0") || !cells[23].equals("75") || !cells[18].equals("0") || !cells[8].equals("512") || (bits>0 && (cells[13].isEmpty() || cells[14].isEmpty())))
+            if (cells.length != Files.readAllLines(frame).getFirst().split(",",-1).length || !cells[31].equals("1.0|2.0") || !cells[23].equals("75") || !cells[18].equals("0") || !cells[8].equals("512") || (bits>0 && (cells[13].isEmpty() || cells[14].isEmpty())))
                 throw new AssertionError("Missing GPU samples");
         }
     }

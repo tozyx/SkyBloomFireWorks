@@ -1,6 +1,8 @@
 package com.tozyx.skybloom.client.render;
 
 import com.tozyx.skybloom.engine.Effect;
+import com.tozyx.skybloom.engine.EffectBatch;
+import net.minecraft.world.phys.Vec3;
 import com.tozyx.skybloom.engine.ParticleWorkers;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -13,8 +15,17 @@ import static org.lwjgl.opengl.GL33C.*;
 public final class SparkRenderer implements AutoCloseable {
     private int program, vao, view, projection, viewportHeight;
     private final GlInstanceStream stream = new GlInstanceStream();
-    private final SparkFrame frame = new SparkFrame();
-    final MirrorRanges mirror = frame.mirror;
+    private final SparkFrame immediate = new SparkFrame();
+    private SparkFrame frame = immediate;
+    MirrorRanges mirror = frame.mirror;
+    AsyncPacking pipeline;
+    private boolean synchronous = Boolean.getBoolean("skybloom.forceSync");
+
+    void invalidate() { if (pipeline!=null) pipeline.invalidate(); }
+
+    Matrix4f reflectedModel(Matrix4f model) {
+        return pipeline==null ? model : pipeline.correct(model);
+    }
     ParticleWorkers workers;
     long packNanos, uploadNanos;
     boolean parallel;
@@ -26,7 +37,7 @@ public final class SparkRenderer implements AutoCloseable {
 
     SparkRenderer(boolean allowMapping) { this.allowMapping = allowMapping; }
 
-    ParticleWorkers.Timing timing() { return frame.timing; }
+    ParticleWorkers.Timing timing() { return packNanos==0 ? null : frame.timing; }
     String uploadMode() { return stream.mode; }
     int drawRanges() { return frame.ranges; }
 
@@ -135,6 +146,16 @@ public final class SparkRenderer implements AutoCloseable {
     }
 
     private void draw(Effect burst, float partial, Matrix4f modelView, Matrix4f proj, boolean world, boolean hdr) {
+        draw(burst,partial,modelView,proj,world,hdr,null,null);
+    }
+
+    void drawWorld(EffectBatch<? extends AsyncPacking.Source> batch, float partial, Matrix4f view,
+                   Matrix4f proj, boolean hdr, Vec3 eye) {
+        draw(batch,partial,view,proj,true,hdr,batch,eye);
+    }
+
+    private void draw(Effect burst, float partial, Matrix4f modelView, Matrix4f proj, boolean world, boolean hdr,
+                      EffectBatch<? extends AsyncPacking.Source> batch, Vec3 eye) {
         if (!burst.alive()) return;
         // Raw GL calls bypass Minecraft's state cache. Restore the exact incoming bindings.
         int oldProgram = glGetInteger(GL_CURRENT_PROGRAM);
@@ -148,15 +169,45 @@ public final class SparkRenderer implements AutoCloseable {
         try (var stack = MemoryStack.stackPush()) {
             if (program == 0) initialize();
             long acquire = System.nanoTime();
-            int required = (burst.capacity()+burst.smokeCapacity()) * SparkFrame.STRIDE;
-            var data = stream.acquire(required, world && allowMapping);
-            long packStart = System.nanoTime();
-            frame.build(burst,partial,data,hdr,stream.mapped(),workers);
-            parallel = frame.parallel;
-            packNanos = System.nanoTime() - packStart;
-            long publish = System.nanoTime();
-            stream.publish();
-            uploadNanos = (packStart-acquire) + (System.nanoTime()-publish);
+            if (batch!=null && !synchronous) {
+                if (pipeline==null) pipeline=new AsyncPacking();
+                try {
+                    var ready=pipeline.poll(batch,partial,eye.x,eye.y,eye.z,hdr,workers,stream,allowMapping);
+                    uploadNanos=pipeline.transfer;
+                    packNanos=pipeline.pack;
+                    if (ready==null) {
+                        frame=immediate;
+                        frame.ranges=frame.sparks=frame.smoke=0;
+                        mirror=frame.mirror;
+                        mirror.clear();
+                        parallel=false;
+                        return;
+                    }
+                    frame=ready;
+                    modelView=pipeline.correct(modelView);
+                    glBindBuffer(GL_ARRAY_BUFFER,stream.buffer());
+                } catch (java.util.concurrent.CompletionException ex) {
+                    pipeline.close();
+                    pipeline=null;
+                    stream.discardPending();
+                    synchronous=true;
+                    System.getLogger("SkyBloomFireWorks").log(System.Logger.Level.WARNING,
+                        "Async packing failed; using synchronous packing",ex);
+                }
+            }
+            if (batch==null || synchronous) {
+                frame=immediate;
+                int required = (burst.capacity()+burst.smokeCapacity()) * SparkFrame.STRIDE;
+                var data = stream.acquire(required, world && allowMapping);
+                long packStart = System.nanoTime();
+                frame.build(burst,partial,data,hdr,stream.mapped(),workers);
+                packNanos = System.nanoTime() - packStart;
+                long publish = System.nanoTime();
+                stream.publish();
+                uploadNanos = (packStart-acquire) + (System.nanoTime()-publish);
+            } else batch.recordDisplayed(frame.sparks,frame.smoke);
+            mirror=frame.mirror;
+            parallel=frame.parallel;
             glUseProgram(program);
             glUniform1i(glGetUniformLocation(program, "hdr"), hdr ? 1 : 0);
             glBindVertexArray(vao);
@@ -199,6 +250,10 @@ public final class SparkRenderer implements AutoCloseable {
     }
 
     @Override public void close() {
+        if (pipeline!=null) pipeline.close();
+        pipeline=null;
+        frame=immediate;
+        mirror=frame.mirror;
         stream.close();
         if (vao != 0) glDeleteVertexArrays(vao);
         if (program != 0) glDeleteProgram(program);

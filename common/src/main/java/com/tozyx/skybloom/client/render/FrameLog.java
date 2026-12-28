@@ -28,10 +28,16 @@ public final class FrameLog implements AutoCloseable {
         String uploadMode = "";
         int ranges;
         int target, level, reflection;
+        int forecast, ahead, predicted, repeats;
+        long sequence, age, pending, simulation, queue;
+        Effect.Detail displayed;
+        int slots;
+        boolean expanded, slotBusy, slotReuse;
+        String pipeline = "";
         String warmup = "";
         Effect.Detail detail;
         ParticleWorkers.Timing timing;
-        long gcCount, gcTime;
+        long gcCount, gcTime, jit = -1;
         int ticks, shells, sparks, smoke, candidates, reflected, lights;
         String path = "idle";
         final long[] gpu = {-1,-1,-1};
@@ -69,7 +75,8 @@ public final class FrameLog implements AutoCloseable {
     private Sample current;
     private final java.lang.management.GarbageCollectorMXBean[] collectors =
         ManagementFactory.getGarbageCollectorMXBeans().toArray(java.lang.management.GarbageCollectorMXBean[]::new);
-    private long lastCount, lastTime;
+    private final java.lang.management.CompilationMXBean compiler = ManagementFactory.getCompilationMXBean();
+    private long lastCount, lastTime, lastCompilation;
     private boolean samplingGc;
 
     void quality(int target,int level,Effect.Detail detail,int reflection,String warmup) {
@@ -79,6 +86,34 @@ public final class FrameLog implements AutoCloseable {
         current.detail = detail;
         current.reflection = reflection;
         current.warmup = warmup;
+    }
+
+    void forecast(int count,int ahead,int predicted) {
+        if (current==null) return;
+        current.forecast=count;
+        current.ahead=ahead;
+        current.predicted=predicted;
+    }
+
+    void pipeline(AsyncPacking pipe) {
+        if (current==null) return;
+        if (pipe==null) {
+            current.pipeline="sync";
+            current.displayed=current.detail;
+            return;
+        }
+        current.pipeline=pipe.state;
+        current.slots=pipe.slots;
+        current.expanded=pipe.expanded;
+        current.slotBusy=pipe.slotBusy;
+        current.slotReuse=pipe.slotReuse;
+        current.sequence=pipe.seq;
+        current.age=pipe.ageNanos;
+        current.pending=pipe.waitNanos;
+        current.repeats=pipe.consecutive;
+        current.displayed=pipe.displayed;
+        current.simulation=pipe.simulation;
+        current.queue=pipe.queue;
     }
 
     void workers(ParticleWorkers.Timing timing) {
@@ -94,6 +129,11 @@ public final class FrameLog implements AutoCloseable {
         if (samplingGc && current != null) {
             current.gcCount = count-lastCount;
             current.gcTime = time-lastTime;
+        }
+        if (compiler!=null && compiler.isCompilationTimeMonitoringSupported()) {
+            long total=compiler.getTotalCompilationTime();
+            if (samplingGc && current!=null) current.jit=Math.max(0,total-lastCompilation);
+            lastCompilation=total;
         }
         lastCount = count;
         lastTime = time;
@@ -260,7 +300,7 @@ public final class FrameLog implements AutoCloseable {
     }
 
     private static String frames(List<Sample> rows) {
-        var out = new StringBuilder("elapsed_ms,frame_ms,over_33ms,path,shells,sparks,smoke,mirror_candidates,mirror_drawn,lights,ticks,cpu_tick_ms,cpu_submit_ms,gpu_main_ms,gpu_mirror_ms,gpu_environment_ms,cpu_pack_ms,cpu_upload_ms,parallel_pack,upload_mode,spark_draws,adaptive_target,adaptive_level,ember_pct,smoke_pct,trail_step,reflection_quality,warmup,gc_count,gc_ms,join_ms,job_ms\n");
+        var out = new StringBuilder("elapsed_ms,frame_ms,over_33ms,path,shells,sparks,smoke,mirror_candidates,mirror_drawn,lights,ticks,cpu_tick_ms,cpu_submit_ms,gpu_main_ms,gpu_mirror_ms,gpu_environment_ms,cpu_pack_ms,cpu_upload_ms,parallel_pack,upload_mode,spark_draws,adaptive_target,adaptive_level,ember_pct,smoke_pct,trail_step,reflection_quality,warmup,gc_count,gc_ms,join_ms,job_ms,forecast_peak,forecast_ticks,predicted_level,pack_state,display_seq,display_age_ms,reuse_streak,pending_ms,replay_ms,queue_ms,shown_ember_pct,shown_smoke_pct,shown_trail_step,jit_ms,job_cpu_ms,vbo_slots,vbo_expanded,vbo_busy,vbo_reuse\n");
         long origin = rows.getFirst().start;
         for (Sample r : rows) {
             out.append((r.start-origin)/1e6).append(',').append(r.duration/1e6).append(',')
@@ -289,13 +329,30 @@ public final class FrameLog implements AutoCloseable {
                     out.append(r.timing.jobs()[i]/1e6);
                 }
             }
-            out.append('\n');
+            out.append(',').append(r.forecast).append(',').append(r.ahead).append(',').append(r.predicted)
+                .append(',').append(r.pipeline).append(',').append(r.sequence).append(',').append(r.age/1e6)
+                .append(',').append(r.repeats).append(',').append(r.pending/1e6)
+                .append(',').append(r.simulation/1e6).append(',').append(r.queue/1e6);
+            if (r.displayed==null) out.append(",,,");
+            else out.append(',').append(r.displayed.embers()).append(',').append(r.displayed.smoke())
+                .append(',').append(r.displayed.trailStep());
+            out.append(',');
+            if (r.jit>=0) out.append(r.jit);
+            out.append(',');
+            if (r.timing!=null && r.timing.cpu()!=null) {
+                for (int i=0; i<r.timing.cpu().length; i++) {
+                    if (i>0) out.append('|');
+                    out.append(r.timing.cpu()[i]/1e6);
+                }
+            }
+            out.append(',').append(r.slots).append(',').append(r.expanded ? 1 : 0)
+                .append(',').append(r.slotBusy ? 1 : 0).append(',').append(r.slotReuse ? 1 : 0).append('\n');
         }
         return out.toString();
     }
 
     static String summary(List<Sample> rows) {
-        var out = new StringBuilder("phase,frames,avg_fps,low_1pct_fps,low_0.1pct_fps,max_frame_ms,over_33ms,peak_shells,peak_sparks,peak_smoke,mirror_candidates,mirror_drawn\n");
+        var out = new StringBuilder("phase,frames,avg_fps,low_1pct_fps,low_0.1pct_fps,max_frame_ms,over_33ms,peak_shells,peak_sparks,peak_smoke,mirror_candidates,mirror_drawn,fresh_frames,reused_frames,waiting_frames,max_reuse_streak,max_display_age_ms,peak_forecast,peak_vbo_slots,vbo_expansions,vbo_busy_frames,vbo_reused_frames,busy_stream_frames,peak_upload_ms\n");
         for (boolean active : new boolean[]{false,true}) {
             var group = rows.stream().filter(r -> (r.shells>0)==active).toList();
             if (group.isEmpty()) continue;
@@ -308,7 +365,19 @@ public final class FrameLog implements AutoCloseable {
                 .append(group.stream().mapToInt(r -> r.sparks).max().orElse(0)).append(',')
                 .append(group.stream().mapToInt(r -> r.smoke).max().orElse(0)).append(',')
                 .append(group.stream().mapToLong(r -> r.candidates).sum()).append(',')
-                .append(group.stream().mapToLong(r -> r.reflected).sum()).append('\n');
+                .append(group.stream().mapToLong(r -> r.reflected).sum()).append(',')
+                .append(group.stream().filter(r -> "fresh".equals(r.pipeline)).count()).append(',')
+                .append(group.stream().filter(r -> r.repeats>0).count()).append(',')
+                .append(group.stream().filter(r -> "startup".equals(r.pipeline) || "discard".equals(r.pipeline)).count()).append(',')
+                .append(group.stream().mapToInt(r -> r.repeats).max().orElse(0)).append(',')
+                .append(group.stream().mapToLong(r -> r.age).max().orElse(0)/1e6).append(',')
+                .append(group.stream().mapToInt(r -> r.forecast).max().orElse(0)).append(',')
+                .append(group.stream().mapToInt(r -> r.slots).max().orElse(0)).append(',')
+                .append(group.stream().filter(r -> r.expanded).count()).append(',')
+                .append(group.stream().filter(r -> r.slotBusy).count()).append(',')
+                .append(group.stream().filter(r -> r.slotReuse).count()).append(',')
+                .append(group.stream().filter(r -> "busy_stream".equals(r.uploadMode)).count()).append(',')
+                .append(group.stream().mapToLong(r -> r.upload).max().orElse(0)/1e6).append('\n');
         }
         return out.toString();
     }

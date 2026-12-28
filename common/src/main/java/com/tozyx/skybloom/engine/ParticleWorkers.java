@@ -38,7 +38,16 @@ public final class ParticleWorkers implements AutoCloseable {
     }
 
     /** Independent, bounded render jobs. Always join every writer before reusing staging memory. */
-    public record Timing(long[] jobs, long joinNanos) {}
+    public record Timing(long[] jobs, long joinNanos, long[] cpu) {
+        public Timing(long[] jobs,long joinNanos) { this(jobs,joinNanos,null); }
+    }
+
+    private volatile java.lang.management.ThreadMXBean clock;
+
+    public void diagnostics(boolean enabled) {
+        var bean = enabled ? java.lang.management.ManagementFactory.getThreadMXBean() : null;
+        clock = bean!=null && bean.isCurrentThreadCpuTimeSupported() && bean.isThreadCpuTimeEnabled() ? bean : null;
+    }
 
     public Timing forShells(int count, java.util.function.IntConsumer job) {
         int parts = Math.min(count, pool.getParallelism());
@@ -50,14 +59,18 @@ public final class ParticleWorkers implements AutoCloseable {
         ForkJoinTask<?>[] tasks = new ForkJoinTask<?>[parts];
         Throwable failure = null;
         long[] durations = new long[parts];
+        var timer=clock;
+        long[] cpu=timer==null ? null : new long[parts];
         int submitted = 0;
         try {
             for (int part=0; part<parts; part++) {
                 int first = part;
                 tasks[part] = pool.submit(() -> {
+                    long cpuStart=timer==null ? 0 : timer.getCurrentThreadCpuTime();
                     long start = System.nanoTime();
                     for (int i=first; i<count; i+=parts) job.accept(i);
                     durations[first] = System.nanoTime()-start;
+                    if (timer!=null) cpu[first]=Math.max(0,timer.getCurrentThreadCpuTime()-cpuStart);
                 });
                 submitted++;
             }
@@ -72,7 +85,7 @@ public final class ParticleWorkers implements AutoCloseable {
         }
         if (failure instanceof Error e) throw e;
         if (failure instanceof RuntimeException e) throw e;
-        return new Timing(durations,System.nanoTime()-join);
+        return new Timing(durations,System.nanoTime()-join,cpu);
     }
 
     @Override public void close() {

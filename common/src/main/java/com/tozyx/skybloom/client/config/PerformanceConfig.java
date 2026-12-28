@@ -10,12 +10,13 @@ import java.util.Arrays;
 /** Only the editor draft is mutable. Save and apply it together on the client thread. */
 public final class PerformanceConfig {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().create();
-    static final int[] TARGETS = {30, 45, 60, 75, 90, 120, 144, 165, 240};
+    public static final int AUTO = 0;
+    static final int[] TARGETS = {AUTO, 30, 45, 60, 75, 90, 120, 144, 165, 240};
     static final int[] SHELLS = {16,32,48,64,96,128};
     static final int[] BUDGETS = {131072,262144,524288,786432,1048576};
     static final int[] DENSITY = {0,25,50,75,100};
     static final String[] NAMES = {"quality.low","quality.medium","quality.high","quality.ultra","quality.custom"};
-    int maxShells = 64, instances = 524288, target = 60;
+    int maxShells = 64, instances = 524288, target = AUTO;
     int embers = 100, smoke = 100, trailStep = 1, reflection = 2;
     public enum Warmup {
         OFF("quality.off",0,0,0,0), LIGHT("quality.light",2,8,5000,100),
@@ -44,7 +45,7 @@ public final class PerformanceConfig {
 
     public boolean diagnostics() { return ClientDiagnostics.enabled(debug); }
 
-    boolean adaptive, flash = true;
+    boolean adaptive = true, flash = true;
 
     public PerformanceConfig copy() {
         return JSON.fromJson(JSON.toJson(this), PerformanceConfig.class);

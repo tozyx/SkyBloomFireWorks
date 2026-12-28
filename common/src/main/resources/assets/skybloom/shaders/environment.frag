@@ -6,7 +6,7 @@ uniform sampler2D waterMap, mirrorImage;
 uniform bool hasWater, hasMirror, hasClouds, hasWaves;
 uniform vec3 eye, source;
 uniform mat4 inverseClip;
-uniform float plane, flash;
+uniform float plane, flash, gainExponent;
 uniform float reflectionBrightness, groundRadius, cloudCos;
 uniform vec3 tint;
 uniform bool modulate;
@@ -60,6 +60,11 @@ void main(){
         scatter*=smoothstep(0.015,.19,normalize(p).y);
         result+=tint*flash*lobe*lobe*scatter*(modulate ? 6.0 : .15);
     }
+    // Each modulating pass multiplies the scene by (1 + result).
+    // Share this gain across flashes without attenuating the additive reflection.
+    if (modulate && gainExponent < 1.0)
+        result=pow(vec3(1.0)+max(result,vec3(0.0)),vec3(gainExponent))-vec3(1.0);
+    if (any(isnan(result)) || any(isinf(result))) result=vec3(0.0);
     color=vec4(result,0);
 }
 

@@ -9,6 +9,8 @@
   "mixins": ["skybloom.mixins.json"],
   "entrypoints": {
     "main": ["com.tozyx.skybloom.fabric.SkyBloomFabric"],
+    "modmenu": ["com.tozyx.skybloom.fabric.SkyBloomModMenu"],
+    "sodium:config_api_user": ["com.tozyx.skybloom.client.config.SodiumSettings"],
     "client": ["com.tozyx.skybloom.fabric.SkyBloomFabricClient"]
   },
   "depends": {
