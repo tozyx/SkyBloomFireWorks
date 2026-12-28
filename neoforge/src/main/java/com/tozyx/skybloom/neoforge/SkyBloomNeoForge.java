@@ -36,14 +36,14 @@ public final class SkyBloomNeoForge {
         for (String id : BloomItem.TYPES) items.register(id, () -> new BloomItem(id));
         var blocks = DeferredRegister.createBlocks(SkyBloom.ID);
         var tube = blocks.register("launch_tube",()->new LauncherBlock(false));
-        var adjustable = blocks.register("adjustable_launch_tube",()->LauncherBlock.adjustableTube());
+        var adjustable = blocks.register("adjustable_launch_tube", LauncherBlock::adjustableTube);
         var box = blocks.register("firework_box",()->new LauncherBlock(true));
         blocks.register(bus);
         var entities = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,SkyBloom.ID);
         LauncherEntity.type = entities.register("launcher",()->BlockEntityType.Builder.of(
             LauncherEntity::new,tube.get(),adjustable.get(),box.get()).build(null));
         entities.register(bus);
-        items.register("custom_shell",()->new CustomShell());
+        items.register("custom_shell", CustomShell::new);
         items.register("launch_tube",()->new BlockItem(tube.get(),new Item.Properties()));
         items.register("adjustable_launch_tube",()->new BlockItem(adjustable.get(),new Item.Properties()));
         items.register("firework_box",()->new BlockItem(box.get(),new Item.Properties()));
@@ -51,7 +51,7 @@ public final class SkyBloomNeoForge {
         var tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, SkyBloom.ID);
         tabs.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.skybloom.main"))
-            .icon(() -> Items.FIREWORK_ROCKET.getDefaultInstance())
+            .icon(Items.FIREWORK_ROCKET::getDefaultInstance)
             .displayItems((params, output) -> items.getEntries().stream()
                 .filter(entry->java.util.Set.of("designer","launch_tube","adjustable_launch_tube","firework_box").contains(entry.getId().getPath()))
                 .forEach(entry -> output.accept(entry.get())))

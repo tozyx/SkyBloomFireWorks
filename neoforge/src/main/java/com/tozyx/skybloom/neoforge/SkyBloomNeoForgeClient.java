@@ -13,27 +13,29 @@ import com.tozyx.skybloom.launch.LauncherMenu;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 @EventBusSubscriber(modid = SkyBloom.ID, value = Dist.CLIENT)
 public final class SkyBloomNeoForgeClient {
-    @EventBusSubscriber(modid = SkyBloom.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
-    public static final class Setup {
-        @SubscribeEvent
-        public static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
-            event.register(LauncherMenu.tube.get(),LauncherScreen::new);
-            event.register(LauncherMenu.box.get(),LauncherScreen::new);
-        }
+    @SubscribeEvent
+    public static void screens(RegisterMenuScreensEvent event) {
+        event.register(LauncherMenu.tube.get(),LauncherScreen::new);
+        event.register(LauncherMenu.box.get(),LauncherScreen::new);
+    }
 
-        @SubscribeEvent
-        public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
-            ClientDiagnostics.initialize(!net.neoforged.fml.loading.FMLEnvironment.production);
-            CustomShell.send = net.neoforged.neoforge.network.PacketDistributor::sendToServer;
-            BloomItem.openEditor = DesignerScreen::open;
-            SkyBloomNeoForge.receive = Preview::receive;
-        }
+    @SubscribeEvent
+    public static void setup(FMLClientSetupEvent event) {
+        ClientDiagnostics.initialize(!FMLEnvironment.production);
+        CustomShell.send = PacketDistributor::sendToServer;
+        BloomItem.openEditor = DesignerScreen::open;
+        SkyBloomNeoForge.receive = Preview::receive;
     }
 
     @SubscribeEvent
@@ -43,7 +45,7 @@ public final class SkyBloomNeoForgeClient {
     }
 
     @SubscribeEvent
-    public static void shutdown(net.neoforged.neoforge.event.GameShuttingDownEvent event) {
+    public static void shutdown(GameShuttingDownEvent event) {
         Preview.shutdown();
     }
 
