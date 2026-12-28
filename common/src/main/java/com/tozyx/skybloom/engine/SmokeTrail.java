@@ -49,7 +49,10 @@ final class SmokeTrail {
     int capacity() { return birth.length; }
 
     void emit(float time, float flash, Effect.Sink sink) {
+        int density = sink.detail().smoke();
         for (int i=0;i<birth.length;i++) {
+            // Stable selection by puff identity, never re-roll per frame.
+            if (density<100 && (i*73+37)%100>=density) continue;
             boolean up=i<lift.count();
             var smoke=up?lift:burst;
             float age=time-birth[i];

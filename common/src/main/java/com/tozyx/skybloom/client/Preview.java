@@ -1,6 +1,10 @@
 package com.tozyx.skybloom.client;
 
 import com.tozyx.skybloom.engine.ParticleWorkers;
+import com.tozyx.skybloom.engine.EffectBatch;
+import java.util.ArrayList;
+import java.util.Locale;
+import net.minecraft.network.chat.Component;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL;
 import com.mojang.logging.LogUtils;
@@ -22,10 +26,143 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-/** Client-only preview. One active shell per world, no entity or network traffic. */
-public final class Preview {
-    private static Preview active;
-    private final ClientLevel level;
+/** Shared client playback for commands, the designer and network launches. */
+public final class Preview implements EffectBatch.Entry {
+    private static final EffectBatch<Preview> batch = new EffectBatch<>();
+    private static final ArrayList<Preview> lights = new ArrayList<>();
+    private static ClientLevel level;
+    private static long tickNanos, drawNanos;
+    static final FrameLog metrics = new FrameLog(Minecraft.getInstance().gameDirectory.toPath()
+        .resolve("logs/skybloom"));
+    private static ClientLevel recording;
+    private static ClientLevel startupWorld;
+    private static final AdaptiveQuality adaptive = new AdaptiveQuality();
+    private static final java.nio.file.Path settingsFile = Minecraft.getInstance().gameDirectory.toPath()
+        .resolve("config/skybloom/performance.json");
+    private static PerformanceConfig settings = loadSettings();
+    private static final RenderWarmup warmup = new RenderWarmup(settings.warmup);
+    private static long lastFrame;
+    private static int shaderMode = -1, appliedLevel = -1;
+    private static boolean previousActive;
+
+    private static PerformanceConfig loadSettings() {
+        try { return PerformanceConfig.read(settingsFile); }
+        catch (java.io.IOException | RuntimeException failure) {
+            LogUtils.getLogger().warn("Using default SkyBloom performance settings",failure);
+            return new PerformanceConfig();
+        }
+    }
+
+    static PerformanceConfig settings() { return settings; }
+
+    static void applySettings(PerformanceConfig draft) throws java.io.IOException {
+        draft.save(settingsFile);
+        if (settings.diagnostics() != draft.diagnostics()) {
+            metrics.startup.finish();
+            hudHidden = false;
+        }
+        settings = draft.copy();
+        batch.limits(settings.maxShells,settings.instances);
+        appliedLevel = -1;
+        resetRecording();
+    }
+
+    private static void resetRecording() {
+        metrics.stop();
+        lastFrame = 0;
+        previousActive = false;
+        adaptive.reset();
+    }
+
+    private static void ensureWorkers() {
+        if (workers == null) workers = new ParticleWorkers(Math.clamp(Runtime.getRuntime().availableProcessors()-1,1,6));
+        renderer.workers = workers;
+    }
+
+    private static void prepare(WarmupPlan.Action action) {
+        if (action == WarmupPlan.Action.CPU) {
+            ensureWorkers();
+            warmup.startBatch(workers);
+        }
+        if (action == WarmupPlan.Action.SPARK_PROGRAM && !fallback && (GL.getCapabilities().OpenGL33 ||
+            GL.getCapabilities().GL_ARB_instanced_arrays)) {
+            try { renderer.prepareProgram(); }
+            catch (RuntimeException e) {
+                renderer.close();
+                LogUtils.getLogger().warn("Will retry shader initialization on first draw",e);
+            }
+        }
+        if (action == WarmupPlan.Action.ENVIRONMENT_PROGRAM) {
+            try {
+                if (shaderMode == 2 && !environmentFailed) environment.prepareProgram();
+                else if (settings.flash && !lightingFailed) lighting.prepareProgram();
+            } catch (RuntimeException e) {
+                if (shaderMode == 2) environment.close();
+                else lighting.close();
+                LogUtils.getLogger().warn("Will retry environment initialization on first draw",e);
+            }
+        }
+    }
+
+    static int reflection() { return settings.reflection(adaptive.level()); }
+
+    public static void beginFrame() {
+        var mc = Minecraft.getInstance();
+        long now = System.nanoTime();
+        if (startupWorld != mc.level) {
+            startupWorld = mc.level;
+            if (startupWorld == null) metrics.startup.finish();
+            else {
+                if (settings.diagnostics()) metrics.startup.enter(now);
+                warmup.plan.enter(now,warmup.mode);
+            }
+        }
+        var world = mc.isPaused() || !mc.isWindowActive() ? null : mc.level;
+        int mode = world == null ? -1 : !ShaderPack.enabled() ? 0 : ShaderPack.photon() ? 2 : 1;
+        boolean switched = shaderMode>=0 && mode>=0 && mode!=shaderMode;
+        if (world != recording || mode != shaderMode) {
+            resetRecording();
+            recording = world;
+            shaderMode = mode;
+        }
+        if (startupWorld == null) return;
+        boolean active = world != null && ready();
+        boolean visible = world != null && mc.screen == null && mc.getOverlay() == null;
+        var action = warmup.finished() ? WarmupPlan.Action.NONE :
+            warmup.plan.step(now,warmup.mode,visible && !active,switched,warmup.busy());
+        long dispatch = 0;
+        if (action != WarmupPlan.Action.NONE) {
+            long start = System.nanoTime();
+            prepare(action);
+            dispatch = System.nanoTime()-start;
+        }
+        metrics.startup.frame(now,visible,mode,warmup,action,dispatch,active ? batch.entries().size() : 0);
+        if (world == null) return;
+        adaptive.sample(now-lastFrame,settings.target,settings.adaptive && active && previousActive);
+        previousActive = active;
+        lastFrame = now;
+        if (appliedLevel != adaptive.level()) {
+            appliedLevel = adaptive.level();
+            batch.detail(settings.detail(appliedLevel));
+        }
+        if (!settings.diagnostics()) return;
+        metrics.begin(active ? batch.entries().size() : 0);
+        if (active) metrics.quality(settings.adaptive ? settings.target : 0, appliedLevel,
+            batch.detail(),reflection(),warmup.state());
+    }
+
+    private static void submitted(String path, long start) {
+        drawNanos = System.nanoTime() - start;
+        if (!settings.diagnostics()) return;
+        metrics.drawn(path, batch.drawn(), batch.clouds(), drawNanos);
+        if (!fallback) metrics.packing(renderer.packNanos, renderer.uploadNanos, renderer.parallel,
+            renderer.uploadMode(), renderer.drawRanges());
+        if (!fallback) metrics.workers(renderer.timing());
+    }
+    private static boolean hudHidden;
+    private static int ticks;
+    private static int launches, blasts;
+    private float energy;
     private final Vec3 center;
     private final Effect burst;
     private static final SparkRenderer renderer = new SparkRenderer();
@@ -40,12 +177,41 @@ public final class Preview {
     private static boolean hdrDrawn, hdrFailed, environmentFailed;
     private static final PhotonEnvironment environment = new PhotonEnvironment();
 
-    private static void illuminatePhoton(Frame f, Vec3 offset) {
-        if (environmentFailed || !(active.burst instanceof WillowLaunch shell)) return;
+    // Bound full-screen lighting work independently from the number of shells.
+    private static void selectLights(float partial) {
+        lights.clear();
+        if (!settings.flash) return;
+        for (Preview item : batch.entries()) {
+            if (!(item.burst instanceof WillowLaunch shell)) continue;
+            item.energy = shell.flash(partial);
+            if (item.energy <= 0) continue;
+            int i = 0;
+            while (i < lights.size() && lights.get(i).energy >= item.energy) i++;
+            if (i < 4) {
+                lights.add(i, item);
+                if (lights.size() > 4) lights.remove(4);
+            }
+        }
+    }
+
+    private static void illuminatePhoton(Frame f) {
+        if (environmentFailed) return;
         var main = Minecraft.getInstance().getMainRenderTarget();
+        selectLights(f.partial);
+        metrics.lights(lights.size());
+        // The reflected buffer already contains every shell. Composite it only once.
+        if (lights.isEmpty()) {
+            if (reflection()==0) return;
+            lights.add(batch.entries().getFirst());
+        }
         try {
-            environment.draw(active.level,f.camera,f.view,f.projection,offset,shell.flash(f.partial),shell.flashTint(), active.config,
-                main.getDepthTextureId(),main.width,main.height,renderer);
+            boolean mirror = true;
+            for (Preview item : lights) {
+                int tint = item.burst instanceof WillowLaunch shell ? shell.flashTint() : 0;
+                environment.draw(level, f.camera, f.view, f.projection, item.center.subtract(f.camera.getPosition()),
+                    settings.flash ? item.energy : 0, tint, config, main.getDepthTextureId(), main.width, main.height, renderer, mirror);
+                mirror = false;
+            }
         } catch (RuntimeException e) {
             environmentFailed = true;
             LogUtils.getLogger().warn("Disabling Photon environment lighting",e);
@@ -54,12 +220,16 @@ public final class Preview {
 
     public static void compositeScene() {
         Frame f = deferred;
-        if (f == null || hdrFailed || hdrDrawn || !ShaderPack.photon() || fallback || active == null) return;
-        Vec3 offset = active.center.subtract(f.camera.getPosition());
-        var model = new Matrix4f(f.view).translate((float) offset.x, (float) offset.y, (float) offset.z);
+        if (f == null || hdrFailed || hdrDrawn || !ShaderPack.photon() || fallback || !ready()) return;
+        prepare(f.camera);
+        long start = System.nanoTime();
         try {
-            hdrDrawn = PhotonTarget.render(() ->
-                renderer.drawHdr(active.burst, f.partial, model, f.projection), () -> illuminatePhoton(f,offset));
+            hdrDrawn = PhotonTarget.render(() -> {
+                metrics.stamp(FrameLog.MAIN);
+                renderer.drawHdr(batch, f.partial, f.view, f.projection);
+                metrics.stamp(FrameLog.MAIN+1);
+            }, () -> illuminatePhoton(f));
+            if (hdrDrawn) submitted("photon", start);
         } catch (RuntimeException e) {
             hdrFailed = true;
             LogUtils.getLogger().warn("Using post-composite sparks after HDR failure", e);
@@ -77,27 +247,35 @@ public final class Preview {
     }
 
     public static void illuminate(Matrix4f view, Matrix4f projection, Camera camera, float partial) {
-        if (active != null && !ShaderPack.enabled()) flash(view, projection, camera, partial);
+        if (!ShaderPack.enabled()) flash(view, projection, camera, partial);
     }
 
     private static void flash(Matrix4f view, Matrix4f projection, Camera camera, float partial) {
-        if (lightingFailed || active == null || active.level != Minecraft.getInstance().level
-            || !(active.burst instanceof WillowLaunch shell)) return;
-        float energy = shell.flash(partial);
-        if (energy <= 0) return;
-        Vec3 delta = active.center.subtract(camera.getPosition());
-        float clouds = active.level.effects().getCloudHeight() - (float) camera.getPosition().y;
+        if (lightingFailed || !ready()) return;
+        selectLights(partial);
+        metrics.lights(lights.size());
+        if (lights.isEmpty()) return;
+        metrics.stamp(FrameLog.ENVIRONMENT);
+        float clouds = level.effects().getCloudHeight() - (float) camera.getPosition().y;
         try {
-            lighting.draw(view, projection, (float) delta.x, (float) delta.y, (float) delta.z, clouds, energy, shell.flashTint(), active.config);
+            for (Preview item : lights) {
+                Vec3 delta = item.center.subtract(camera.getPosition());
+                lighting.draw(view, projection, (float) delta.x, (float) delta.y, (float) delta.z, clouds,
+                    item.energy, ((WillowLaunch)item.burst).flashTint(), config);
+            }
         } catch (RuntimeException failure) {
             lightingFailed = true;
             LogUtils.getLogger().warn("Disabling fireworks lighting", failure);
+        } finally {
+            metrics.stamp(FrameLog.ENVIRONMENT+1);
         }
     }
-    private final EnvironmentConfig config;
+    private static EnvironmentConfig config;
     private int blastDelay = -1;
 
     private void play(Vec3 source, SoundEvent event, float pitch) {
+        // Avoid stacking dozens of identical samples on the same tick.
+        if (event == SoundEvents.FIREWORK_ROCKET_LAUNCH ? ++launches > 4 : ++blasts > 4) return;
         var mc = Minecraft.getInstance();
         Vec3 listener = mc.gameRenderer.getMainCamera().getPosition();
         Vec3 delta = source.subtract(listener);
@@ -107,8 +285,12 @@ public final class Preview {
             .95f, pitch, RandomSource.create(), pos.x, pos.y, pos.z));
     }
 
-    private void advance() {
-        burst.tick(workers);
+    public Effect effect() { return burst; }
+    public double x() { return center.x; }
+    public double y() { return center.y; }
+    public double z() { return center.z; }
+
+    @Override public void afterTick() {
         if (burst instanceof WillowLaunch shell && shell.breakingNow()) {
             double distance = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(center);
             blastDelay = (int) Math.round(distance * 20 / 343);
@@ -119,20 +301,22 @@ public final class Preview {
     }
 
     public static void shutdown() {
-        active = null;
-        deferred = null;
+        warmup.close();
+        metrics.close();
+        startupWorld = null;
+        recording = null;
+        clear();
         environment.close();
         PhotonTarget.close();
         lighting.close();
         renderer.close();
         if (workers != null) workers.close();
+        renderer.workers = null;
         workers = null;
     }
 
-    private Preview(ClientLevel level, Vec3 center, Effect effect) {
-        config = EnvironmentConfig.load();
+    private Preview(Vec3 center, Effect effect) {
         burst = effect;
-        this.level = level;
         this.center = center;
     }
 
@@ -140,26 +324,68 @@ public final class Preview {
         return launch(new Burst(count, 42L), 32);
     }
 
+    // Local commands only. Editor playback and network launches have their own seeds.
+    private static boolean fixedSeed;
+
+    public static int seedMode(boolean fixed) {
+        fixedSeed = fixed;
+        var player = Minecraft.getInstance().player;
+        if (player != null) player.displayClientMessage(
+            Component.literal("SkyBloom seed: " + (fixed ? "fixed" : "random")), false);
+        return 1;
+    }
+
+    private static long commandSeed(ShellDesign design) {
+        if (!fixedSeed) return java.util.concurrent.ThreadLocalRandom.current().nextLong();
+        return design == null ? 42L : design.seed();
+    }
+
     public static int willow() {
-        return launchDesign(null);
+        return fire(null);
+    }
+
+    public static int fire(ShellDesign design) {
+        return launchDesign(design, commandSeed(design));
     }
 
     public static int launchDesign(ShellDesign design) {
+        return launchDesign(design, design.seed());
+    }
+
+    private static int launchDesign(ShellDesign design, long seed) {
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return 0;
-        Vec3 ahead = mc.player.position().add(Vec3.directionFromRotation(0, mc.player.getYRot()).scale(88));
+        float yaw = mc.player.getYRot();
+        return launchAhead(design, mc.player.position(), yaw, seed);
+    }
+
+    public static int salvo(int count) {
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return 0;
+        int launched = 0;
+        float step = 72f / Math.max(1, count - 1);
+        for (int i = 0; i < count; i++) {
+            float yaw = mc.player.getYRot() + (i - (count - 1) * .5f) * step;
+            launched += launchAhead(null, mc.player.position(), yaw, commandSeed(null));
+        }
+        return launched;
+    }
+
+    private static int launchAhead(ShellDesign design, Vec3 origin, float yaw, long seed) {
+        var mc = Minecraft.getInstance();
+        Vec3 ahead = origin.add(Vec3.directionFromRotation(0, yaw).scale(88));
         int x = (int) Math.floor(ahead.x), z = (int) Math.floor(ahead.z);
         double ground = mc.level.hasChunk(x >> 4, z >> 4)
             ? mc.level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) : ahead.y;
         if (ground <= mc.level.getMinBuildHeight()) ground = ahead.y;
         Vec3 pad = new Vec3(ahead.x, ground + .5, ahead.z);
-        return launchAt(design, pad, mc.player.getYRot());
+        return launchAt(design, pad, yaw, seed);
     }
 
     public static void receive(com.tozyx.skybloom.BloomItem.Launch event) {
         String id = event.preset();
         if (id.equals("willow")) {
-            launchAt(null, event.pad(), event.yaw());
+            launchAt(null, event.pad(), event.yaw(), event.seed());
             return;
         }
         if (!DesignLibrary.EXAMPLES.contains(id)) return;
@@ -167,48 +393,115 @@ public final class Preview {
         try (var stream = Preview.class.getResourceAsStream("/assets/skybloom/shells/" + id + ".json")) {
             if (stream == null) throw new java.io.IOException("Missing preset " + id);
             launchAt(ShellDesign.parse(new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)),
-                event.pad(), event.yaw());
+                event.pad(), event.yaw(), event.seed());
         } catch (java.io.IOException | RuntimeException e) {
             LogUtils.getLogger().warn("Cannot play preset {}", id, e);
         }
     }
 
-    private static int launchAt(ShellDesign design, Vec3 pad, float yaw) {
+    private static int launchAt(ShellDesign design, Vec3 pad, float yaw, long seed) {
         var mc = Minecraft.getInstance();
         if (mc.level == null) return 0;
-        var shell = design == null ? new WillowLaunch(42L)
-            : new WillowLaunch(design, new LayeredBurst(design, yaw));
-        start(mc.level, pad.add(0, shell.height(), 0), shell);
-        active.play(pad, SoundEvents.FIREWORK_ROCKET_LAUNCH, .78f);
+        var shell = design == null ? new WillowLaunch(seed)
+            : new WillowLaunch(design, new LayeredBurst(design, yaw, seed), seed);
+        Preview item = new Preview(pad.add(0, shell.height(), 0), shell);
+        if (!start(mc.level, item)) return 0;
+        item.play(pad, SoundEvents.FIREWORK_ROCKET_LAUNCH, .78f);
         return 1;
     }
 
     private static int launch(Effect effect, double distance) {
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return 0;
-        start(mc.level, mc.player.getEyePosition().add(mc.player.getLookAngle().scale(distance)), effect);
+        Vec3 center = mc.player.getEyePosition().add(mc.player.getLookAngle().scale(distance));
+        return start(mc.level, new Preview(center, effect)) ? 1 : 0;
+    }
+
+    private static boolean start(ClientLevel world, Preview item) {
+        if (world != level) {
+            clear();
+            level = world;
+        }
+        warmup.cancel();
+        ensureWorkers();
+        batch.limits(settings.maxShells,settings.instances);
+        if (!batch.alive()) {
+            config = EnvironmentConfig.load();
+            previousActive = false;
+        }
+        return batch.add(item);
+    }
+
+    public static int clear() {
+        launches = blasts = 0;
+        batch.clear();
+        previousActive = false;
+        lights.clear();
+        level = null;
+        deferred = null;
+        hdrDrawn = false;
+        tickNanos = drawNanos = 0;
         return 1;
     }
 
-    private static void start(ClientLevel level, Vec3 center, Effect effect) {
-        if (workers == null) workers = new ParticleWorkers(Math.clamp(Runtime.getRuntime().availableProcessors() - 1, 1, 6));
-        active = new Preview(level, center, effect);
+    private static boolean ready() {
+        return batch.alive() && level == Minecraft.getInstance().level;
+    }
+
+    public static int debug() {
+        if (!settings.diagnostics()) {
+            var player = Minecraft.getInstance().player;
+            if (player != null) player.displayClientMessage(Component.literal("请先在 /skybloom settings 中确认开启 Debug"),false);
+            return 0;
+        }
+        hudHidden = !hudHidden;
+        report();
+        return 1;
+    }
+
+    private static void report() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return;
+        String stats = String.format(Locale.ROOT,
+            "%s | FX %d | sparks %d + smoke %d | %d/%d | skip %d | CPU %.2f/%.2f ms",
+            fallback ? "compat" : settings.adaptive ? "Auto "+adaptive.level() : renderer.uploadMode(), batch.entries().size(), batch.drawn(), batch.clouds(),
+            batch.capacity() + batch.smokeCapacity(), settings.instances, batch.rejected(),
+            tickNanos / 1e6, drawNanos / 1e6);
+        player.displayClientMessage(Component.literal(hudHidden ? "SkyBloom 调试信息已隐藏，日志仍在记录" : stats), true);
     }
 
     public static void tick() {
-        if (active == null) return;
+        launches = blasts = 0;
         var mc = Minecraft.getInstance();
-        if (active.level != mc.level) {
-            active = null;
-            return;
+        if (startupWorld != null && startupWorld != mc.level) {
+            metrics.startup.finish();
+            startupWorld = null;
         }
-        if (!mc.isPaused()) active.advance();
-        if (!active.burst.alive()) active = null;
+        if (recording != null && recording != mc.level) {
+            resetRecording();
+            recording = null;
+        }
+        if (level != null && level != mc.level) clear();
+        if (batch.alive() && !mc.isPaused()) {
+            long start = System.nanoTime();
+            batch.tick(workers);
+            tickNanos = System.nanoTime() - start;
+            metrics.tick(tickNanos);
+            if (!batch.alive()) {
+                lights.clear();
+                drawNanos = 0;
+            }
+        }
+        if (settings.diagnostics() && !hudHidden && ++ticks % 10 == 0) report();
     }
 
+    private static void prepare(Camera camera) {
+        Vec3 eye = camera.getPosition();
+        batch.camera(eye.x, eye.y, eye.z);
+    }
 
     public static void render(Matrix4f view, Matrix4f projection, Camera camera, float partial) {
-        if (active == null) return;
+        if (!ready()) return;
         if (ShaderPack.enabled()) {
             if (!ShaderPack.shadow()) deferred = new Frame(new Matrix4f(view), new Matrix4f(projection), camera, partial);
             return;
@@ -218,18 +511,22 @@ public final class Preview {
 
     private static void drawWorld(Matrix4f view, Matrix4f projection, Camera camera, float partial) {
         var mc = Minecraft.getInstance();
-        if (active == null || active.level != mc.level) return;
-        Vec3 offset = active.center.subtract(camera.getPosition());
+        if (!ready()) return;
+        prepare(camera);
+        long start = System.nanoTime();
+        metrics.stamp(FrameLog.MAIN);
         if (!fallback) {
             try {
                 if (!GL.getCapabilities().OpenGL33 && !GL.getCapabilities().GL_ARB_instanced_arrays)
                     throw new IllegalStateException("No instanced arrays support");
-                var model = new Matrix4f(view).translate((float) offset.x, (float) offset.y, (float) offset.z);
-                renderer.draw(active.burst, partial, model, projection);
+                renderer.draw(batch, partial, view, projection);
+                metrics.stamp(FrameLog.MAIN+1);
+                submitted("instanced", start);
                 return;
             } catch (RuntimeException failure) {
                 renderer.close();
                 fallback = true;
+                prepare(camera);
                 LogUtils.getLogger().warn("Using compatibility spark renderer", failure);
             }
         }
@@ -242,17 +539,11 @@ public final class Preview {
         var a = new Vector3f(right).add(up);
         var b = new Vector3f(right).sub(up);
         var normal = new Vector3f();
-        active.burst.emit(partial, (x, y, z, ex, ey, ez, radius, rgb, intensity) -> {
+        batch.emit(partial, (x, y, z, ex, ey, ez, radius, rgb, intensity) -> {
             float scale = .55f * radius / .095f;
             int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, blue = rgb & 255;
-            x += (float) offset.x;
-            y += (float) offset.y;
-            z += (float) offset.z;
             int alpha = (int) (255 * Math.clamp(intensity, 0f, 1f));
-            if (x != ex + (float) offset.x || y != ey + (float) offset.y || z != ez + (float) offset.z) {
-                ex += (float) offset.x;
-                ey += (float) offset.y;
-                ez += (float) offset.z;
+            if (x != ex || y != ey || z != ez) {
                 normal.set(ex-x, ey-y, ez-z).cross(x, y, z);
                 if (normal.lengthSquared() < 1e-10f) return;
                 normal.normalize(radius);
@@ -268,6 +559,8 @@ public final class Preview {
             vertices.addVertex(matrix, x+b.x*scale, y+b.y*scale, z+b.z*scale).setColor(r, g, blue, alpha);
         });
         buffers.endBatch(type);
+        metrics.stamp(FrameLog.MAIN+1);
+        submitted("compat", start);
     }
 }
 

@@ -8,11 +8,17 @@ import java.util.Random;
 public final class LayeredBurst implements Effect {
     private final List<Group> groups = new ArrayList<>();
     private final Random random;
-    private final double cosYaw, sinYaw;
+    private final double cosYaw, sinYaw, spherePhase;
     private int age, capacity, duration;
 
     public LayeredBurst(ShellDesign design, float yawDegrees) {
-        random = new Random(design.seed());
+        this(design, yawDegrees, design.seed());
+    }
+
+    public LayeredBurst(ShellDesign design, float yawDegrees, long seed) {
+        random = new Random(seed);
+        // Preserve the authored orientation for editor/fixed playback, rings and crosses.
+        spherePhase = seed == design.seed() ? 0 : random.nextDouble() * Math.TAU;
         cosYaw = Math.cos(Math.toRadians(yawDegrees));
         sinYaw = Math.sin(Math.toRadians(yawDegrees));
         compile(design.layers(), 0, 0, 0, 0, 0);
@@ -41,6 +47,7 @@ public final class LayeredBurst implements Effect {
         final float x,y,z;
         final float[] travel, drop, vx, vy, vz, tailEnergy;
         final Palette palette;
+        final int[] tailColors;
 
         Group(ShellDesign.Layer l, int start, float x, float y, float z, float rotation) {
             this.layer = l;
@@ -49,6 +56,7 @@ public final class LayeredBurst implements Effect {
             this.y = y;
             this.z = z;
             palette = new Palette(l.colors().stream().mapToInt(c -> Integer.parseInt(c.substring(1),16)).toArray());
+            tailColors = new int[l.trail()];
             // Drag and gravity are shared by the whole layer, so only two scalar tables are needed.
             travel = new float[l.life()+1];
             drop = new float[travel.length];
@@ -70,8 +78,9 @@ public final class LayeredBurst implements Effect {
                     case sphere -> {
                         b = 1 - (2.0 * i + 1) / n;
                         double r = Math.sqrt(1 - b*b);
-                        a = r * Math.cos(i * 2.39996323);
-                        c = r * Math.sin(i * 2.39996323);
+                        double azimuth = i * 2.39996323 + (l.jitter() > 0 ? spherePhase : 0);
+                        a = r * Math.cos(azimuth);
+                        c = r * Math.sin(azimuth);
                     }
                     case palm -> { b = .72 + random.nextDouble() * .24; c = Math.sin(angle); }
                     case cross -> {
@@ -100,6 +109,7 @@ public final class LayeredBurst implements Effect {
             float f = Math.min(t - tick, 1);
             float dist = travel[tick] + (travel[tick+1]-travel[tick])*f;
             float fall = drop[tick] + (drop[tick+1]-drop[tick])*f;
+            int step = sink.detail().trailStep();
             int head = palette.at(t/life);
             float brightness = layer.glowIntensity() * Math.min(1, (life-t)/6);
             // All stars in this group have the same age. Evaluate the curve once per segment.
@@ -107,16 +117,18 @@ public final class LayeredBurst implements Effect {
             for (int j = tick; j > end; j--) {
                 float u = Math.max(0, 1 - (t-j)/trail);
                 float decay = layer.afterglowDecay() == 1 ? u : (float)Math.pow(u, layer.afterglowDecay());
+                tailColors[tick-j] = palette.at((float)j/life);
                 tailEnergy[tick-j] = decay * .74f * Math.min(1,(life-j)/6f) * layer.trailBrightness();
             }
             for (int i = 0; i < vx.length; i++) {
                 float px = x + vx[i]*dist, py = y + vy[i]*dist - fall, pz = z + vz[i]*dist;
                 if (t < life && brightness > 0) sink.point(px,py,pz,layer.size(),head,brightness);
                 for (int j = tick; j > end; j--) {
+                    if (step>1 && j!=end+1 && (tick-j)%step!=0) continue;
                     float qx = x + vx[i]*travel[j], qy = y + vy[i]*travel[j]-drop[j], qz = z + vz[i]*travel[j];
                     float fade = 1 - (t-j)/trail;
                     if (j < t) sink.draw(px,py,pz,qx,qy,qz,layer.size()*.49f*fade,
-                        palette.at((float)j/life), tailEnergy[tick-j]);
+                        tailColors[tick-j], tailEnergy[tick-j]);
                     px = qx; py = qy; pz = qz;
                 }
             }

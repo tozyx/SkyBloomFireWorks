@@ -37,6 +37,44 @@ public final class ParticleWorkers implements AutoCloseable {
         });
     }
 
+    /** Independent, bounded render jobs. Always join every writer before reusing staging memory. */
+    public record Timing(long[] jobs, long joinNanos) {}
+
+    public Timing forShells(int count, java.util.function.IntConsumer job) {
+        int parts = Math.min(count, pool.getParallelism());
+        if (parts < 2) {
+            long start = System.nanoTime();
+            for (int i=0; i<count; i++) job.accept(i);
+            return new Timing(new long[]{System.nanoTime()-start},0);
+        }
+        ForkJoinTask<?>[] tasks = new ForkJoinTask<?>[parts];
+        Throwable failure = null;
+        long[] durations = new long[parts];
+        int submitted = 0;
+        try {
+            for (int part=0; part<parts; part++) {
+                int first = part;
+                tasks[part] = pool.submit(() -> {
+                    long start = System.nanoTime();
+                    for (int i=first; i<count; i+=parts) job.accept(i);
+                    durations[first] = System.nanoTime()-start;
+                });
+                submitted++;
+            }
+        } catch (RuntimeException | Error e) {
+            failure = e;
+        }
+        // A partial submission must not leave existing jobs writing into released GPU memory.
+        long join = System.nanoTime();
+        for (int i=0; i<submitted; i++) {
+            try { tasks[i].join(); }
+            catch (RuntimeException | Error e) { if (failure == null) failure = e; }
+        }
+        if (failure instanceof Error e) throw e;
+        if (failure instanceof RuntimeException e) throw e;
+        return new Timing(durations,System.nanoTime()-join);
+    }
+
     @Override public void close() {
         pool.close();
     }

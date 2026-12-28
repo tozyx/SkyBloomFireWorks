@@ -61,7 +61,7 @@ public final class DesignLibrary {
 
     public static int fire(String id) {
         try {
-            return Preview.launchDesign(DesignerFiles.read(DesignerFiles.file(id)));
+            return Preview.fire(DesignerFiles.read(DesignerFiles.file(id)));
         } catch (IOException | RuntimeException ex) {
             message(id + ".json - " + ex.getMessage());
             LogUtils.getLogger().warn("Cannot launch {}", id, ex);

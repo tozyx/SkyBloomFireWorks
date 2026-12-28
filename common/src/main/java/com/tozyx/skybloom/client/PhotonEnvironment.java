@@ -23,6 +23,13 @@ final class PhotonEnvironment implements AutoCloseable {
     private boolean wet, logged;
     private float plane;
 
+    void prepareProgram() {
+        if (program != 0) return;
+        int prior = glGetInteger(GL_TEXTURE_BINDING_2D);
+        try { init(); }
+        finally { glBindTexture(GL_TEXTURE_2D,prior); }
+    }
+
     private void init() {
         program = glCreateProgram();
         for (int type : new int[]{GL_VERTEX_SHADER, GL_FRAGMENT_SHADER}) {
@@ -83,7 +90,8 @@ final class PhotonEnvironment implements AutoCloseable {
     private int loc(String name) { return glGetUniformLocation(program,name); }
 
     void draw(ClientLevel world, Camera camera, Matrix4f view, Matrix4f projection,
-              Vec3 source, float flash, int tint, EnvironmentConfig config, int depth, int width, int height, SparkRenderer renderer) {
+              Vec3 source, float flash, int tint, EnvironmentConfig config, int depth, int width, int height, SparkRenderer renderer, boolean mirrorPass) {
+        if (!mirrorPass && flash<=0) return;
         Vec3 eye=camera.getPosition();
         int iris=glGetInteger(GL_CURRENT_PROGRAM), oldUnit=glGetInteger(GL_ACTIVE_TEXTURE);
         int fbo=glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING), oldVao=glGetInteger(GL_VERTEX_ARRAY_BINDING);
@@ -109,25 +117,33 @@ final class PhotonEnvironment implements AutoCloseable {
             }
             try {
                 if(program==0) init();
-                sample(world,eye);
-                boolean reflect=config.reflectionBrightness()>0 && wet && inputs.get(3)!=0 && camera.getFluidInCamera()==net.minecraft.world.level.material.FogType.NONE;
-                if (reflect) {
-                    // Cull the reflected shell when the camera points up at the sky.
-                    var mirrorClip=new Matrix4f(projection).mul(view);
-                    var volume=new org.joml.FrustumIntersection(mirrorClip);
-                    reflect=volume.testSphere((float)source.x,(float)(2*(plane-eye.y)-source.y),
-                        (float)source.z, 82f);
+                boolean waterInput = inputs.get(3)!=0 &&
+                    camera.getFluidInCamera()==net.minecraft.world.level.material.FogType.NONE;
+                int quality = Preview.reflection();
+                int divisor = quality == 1 ? 2 : 1;
+                int rw = Math.max(1,width/divisor), rh = Math.max(1,height/divisor);
+                boolean eligible = quality>0 && mirrorPass && waterInput && config.reflectionBrightness()>0 && renderer.mirror.total>0;
+                if (eligible || (waterInput && flash>0)) sample(world,eye);
+                Matrix4f model = null;
+                boolean reflect = false;
+                if (eligible && wet) {
+                    // Instance positions already include camera-relative shell offsets.
+                    model = new Matrix4f(view).translate(0, (float)(2*(plane-eye.y)), 0).scale(1,-1,1);
+                    int visible = renderer.mirror.select(model, projection, rh);
+                    Preview.metrics.mirror(renderer.mirror.total, visible);
+                    reflect = visible > 0;
                 }
                 if(!reflect && flash<=0) return;
-                if(!logged){
+                if (!logged && Preview.settings().diagnostics()){
                     LogUtils.getLogger().info("SkyBloom Photon water={} waves={} clouds={} scatter={} depth1={}",
                         wet,inputs.get(0),inputs.get(1),inputs.get(2),inputs.get(3));
                     logged=true;
                 }
                 if(reflect){
+                    Preview.metrics.stamp(FrameLog.MIRROR);
                     glBindFramebuffer(GL_DRAW_FRAMEBUFFER,target);
-                    if(w!=width || h!=height){
-                        w=width; h=height;
+                    if(w!=rw || h!=rh){
+                        w=rw; h=rh;
                         glBindTexture(GL_TEXTURE_2D,mirror);
                         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,w,h,0,GL_RGBA,GL_FLOAT,0L);
                         glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,mirror,0);
@@ -135,11 +151,13 @@ final class PhotonEnvironment implements AutoCloseable {
                             throw new IllegalStateException("Incomplete spark mirror");
                     }
                     glClearBufferfv(GL_COLOR,0,stack.callocFloat(4));
-                    Matrix4f model=new Matrix4f(view).translate((float)source.x,
-                        (float)(2*(plane-eye.y)-source.y),(float)source.z).scale(1,-1,1);
-                    renderer.reflect(model,projection);
+                    if (divisor>1) glViewport(0,0,w,h);
+                    try { renderer.reflect(model,projection); }
+                    finally { if (divisor>1) glViewport(0,0,width,height); }
+                    Preview.metrics.stamp(FrameLog.MIRROR+1);
                     glBindFramebuffer(GL_DRAW_FRAMEBUFFER,fbo);
                 }
+                Preview.metrics.stamp(FrameLog.ENVIRONMENT);
                 inputs.put(4,depth).put(5,water).put(6,reflect?mirror:0);
                 glUseProgram(program);
                 glBindVertexArray(vao);
@@ -150,7 +168,8 @@ final class PhotonEnvironment implements AutoCloseable {
                 }
                 glUniform1i(loc("hasClouds"),inputs.get(1)!=0 && inputs.get(2)!=0?1:0);
                 glUniform1i(loc("hasWaves"),inputs.get(0)!=0?1:0);
-                glUniform1i(loc("hasWater"),reflect?1:0);
+                glUniform1i(loc("hasWater"),waterInput && wet ? 1:0);
+                glUniform1i(loc("hasMirror"),reflect?1:0);
                 glUniform1f(loc("flash"),flash);
                 glUniform3f(loc("tint"),((tint>>16)&255)/255f,((tint>>8)&255)/255f,(tint&255)/255f);
                 glUniform1f(loc("plane"),plane);
@@ -172,6 +191,7 @@ final class PhotonEnvironment implements AutoCloseable {
                 glUniform1i(loc("modulate"),0);
                 glBlendFuncSeparate(GL_ONE,GL_ONE,GL_ZERO,GL_ONE);
                 glDrawArrays(GL_TRIANGLES,0,3);
+                Preview.metrics.stamp(FrameLog.ENVIRONMENT+1);
             } finally {
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER,fbo);
                 for(int i=0;i<7;i++){

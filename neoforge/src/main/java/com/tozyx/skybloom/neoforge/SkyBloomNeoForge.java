@@ -29,7 +29,7 @@ public final class SkyBloomNeoForge {
             .build());
         tabs.register(bus);
         bus.addListener((RegisterPayloadHandlersEvent event) ->
-            event.registrar("1").playToClient(BloomItem.Launch.TYPE, BloomItem.Launch.CODEC,
+            event.registrar("2").playToClient(BloomItem.Launch.TYPE, BloomItem.Launch.CODEC,
                 (launch, context) -> context.enqueueWork(() -> receive.accept(launch))));
         BloomItem.broadcast = (world, launch) -> {
             var pos = launch.pad();

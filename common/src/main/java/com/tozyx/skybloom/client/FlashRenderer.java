@@ -8,6 +8,8 @@ import static org.lwjgl.opengl.GL32C.*;
 final class FlashRenderer implements AutoCloseable {
     private int program, vao, texture, width, height;
 
+    void prepareProgram() { if (program == 0) init(); }
+
     private void init() {
         program = glCreateProgram();
         for (int type : new int[]{GL_VERTEX_SHADER, GL_FRAGMENT_SHADER}) {

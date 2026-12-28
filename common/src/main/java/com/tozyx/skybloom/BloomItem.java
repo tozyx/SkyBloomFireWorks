@@ -26,14 +26,14 @@ public final class BloomItem extends Item {
         this.preset = preset;
     }
 
-    public record Launch(String preset, Vec3 pad, float yaw) implements CustomPacketPayload {
-        public static final Type<Launch> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SkyBloom.ID, "launch"));
+    public record Launch(String preset, Vec3 pad, float yaw, long seed) implements CustomPacketPayload {
+        public static final Type<Launch> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SkyBloom.ID, "launch_v2"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Launch> CODEC = StreamCodec.of(
             (buf, event) -> {
                 buf.writeUtf(event.preset, 32);
-                buf.writeDouble(event.pad.x).writeDouble(event.pad.y).writeDouble(event.pad.z).writeFloat(event.yaw);
+                buf.writeDouble(event.pad.x).writeDouble(event.pad.y).writeDouble(event.pad.z).writeFloat(event.yaw).writeLong(event.seed);
             },
-            buf -> new Launch(buf.readUtf(32), new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()), buf.readFloat()));
+            buf -> new Launch(buf.readUtf(32), new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()), buf.readFloat(), buf.readLong()));
 
         @Override public Type<Launch> type() { return TYPE; }
     }
@@ -54,7 +54,7 @@ public final class BloomItem extends Item {
         if (preset.equals("designer")) {
             if (level.isClientSide) openEditor.run();
         } else if (level instanceof ServerLevel server) {
-            broadcast.accept(server, new Launch(preset, pad, player.getYRot()));
+            broadcast.accept(server, new Launch(preset, pad, player.getYRot(), server.random.nextLong()));
             stack.consume(1, player);
             player.getCooldowns().addCooldown(this, 10);
         }

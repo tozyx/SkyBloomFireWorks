@@ -42,7 +42,7 @@ final class PhotonTarget {
             // Do not sample a depth attachment that is still bound for drawing.
             attach(GL_DEPTH_ATTACHMENT,0);
             environment.run();
-            if (!logged) {
+            if (!logged && Preview.settings().diagnostics()) {
                 LogUtils.getLogger().info("SkyBloom HDR active in Photon composite1 before exposure and bloom");
                 logged = true;
             }

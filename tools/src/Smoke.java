@@ -1,5 +1,7 @@
 import com.tozyx.skybloom.client.SparkRenderer;
 import com.tozyx.skybloom.engine.Burst;
+import com.tozyx.skybloom.engine.Effect;
+import com.tozyx.skybloom.engine.EffectBatch;
 import com.tozyx.skybloom.engine.ParticleWorkers;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL;
@@ -63,6 +65,27 @@ public class Smoke {
                     || glGetInteger(GL_CURRENT_PROGRAM) != 0 || glGetInteger(GL_VERTEX_ARRAY_BINDING) != 0
                     || glGetInteger(GL_ARRAY_BUFFER_BINDING) != 0) throw new AssertionError("Render/state");
             }
+            record Shell(Effect effect, double x, double y, double z) implements EffectBatch.Entry {}
+            var batch = new EffectBatch<Shell>();
+            for (int side : new int[]{-1, 1})
+                batch.add(new Shell(new Burst(512, 42), 29000000 + side * 10, 0, -32));
+            batch.camera(29000000, 0, 0);
+            for (int i = 0; i < 3; i++) batch.tick(workers);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            gpu.draw(batch, .5f, new Matrix4f(), proj);
+            var pixels = java.nio.ByteBuffer.allocateDirect(256*256*4);
+            glReadPixels(0, 0, 256, 256, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+            int left = 0, right = 0;
+            for (int i = 0; i < 256*256; i++) {
+                if (pixels.get(i*4) == 0) continue;
+                if (i%256 < 100) left++;
+                if (i%256 > 156) right++;
+            }
+            System.out.println("Batch left/right lit pixels: " + left + "/" + right);
+            if (batch.drawn() != 1024 || left == 0 || right == 0 || glGetError() != GL_NO_ERROR)
+                throw new AssertionError("Batch placement");
+            com.tozyx.skybloom.client.MirrorSmoke.verify(gpu, batch, proj);
+            com.tozyx.skybloom.client.UploadSmoke.verify();
         } finally {
             glfwDestroyWindow(window);
             glfwTerminate();

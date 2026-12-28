@@ -23,6 +23,7 @@ public final class SkyBloomNeoForgeClient {
     public static final class Setup {
         @SubscribeEvent
         public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+            com.tozyx.skybloom.client.ClientDiagnostics.initialize(!net.neoforged.fml.loading.FMLEnvironment.production);
             BloomItem.openEditor = DesignerScreen::open;
             SkyBloomNeoForge.receive = Preview::receive;
         }
@@ -32,7 +33,17 @@ public final class SkyBloomNeoForgeClient {
     public static void commands(RegisterClientCommandsEvent event) {
         DesignLibrary.installExamples();
         event.getDispatcher().register(Commands.literal("skybloom")
+                .then(Commands.literal("settings").executes(ctx -> com.tozyx.skybloom.client.PerformanceScreen.open()))
                 .then(Commands.literal("editor").executes(ctx -> DesignerScreen.open()))
+                .then(Commands.literal("salvo")
+                    .executes(ctx -> Preview.salvo(5))
+                    .then(Commands.argument("count", IntegerArgumentType.integer(1, 16))
+                        .executes(ctx -> Preview.salvo(IntegerArgumentType.getInteger(ctx, "count")))))
+                .then(Commands.literal("seed")
+                    .then(Commands.literal("random").executes(ctx -> Preview.seedMode(false)))
+                    .then(Commands.literal("fixed").executes(ctx -> Preview.seedMode(true))))
+                .then(Commands.literal("debug").executes(ctx -> Preview.debug()))
+                .then(Commands.literal("clear").executes(ctx -> Preview.clear()))
                 .then(Commands.literal("list").executes(ctx -> DesignLibrary.list()))
                 .then(Commands.literal("fire")
                     .then(Commands.argument("id", StringArgumentType.word())

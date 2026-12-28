@@ -26,7 +26,11 @@ public final class WillowLaunch implements Effect {
     }
 
     public WillowLaunch(ShellDesign design, LayeredBurst burst) {
-        this(design.seed(),burst,design.flash(),design.flashRgb(),design.launch(),design.launchSmoke(),design.burstSmoke());
+        this(design, burst, design.seed());
+    }
+
+    public WillowLaunch(ShellDesign design, LayeredBurst burst, long seed) {
+        this(seed,burst,design.flash(),design.flashRgb(),design.launch(),design.launchSmoke(),design.burstSmoke());
     }
 
     private WillowLaunch(long seed,Effect payload,ShellDesign.Flash light,int tint,

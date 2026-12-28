@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Set;
 
-/** Per-client environment controls. Read once per launch, never in a draw call. */
+/** Per-client environment controls. Read when playback starts, never in a draw call. */
 record EnvironmentConfig(float reflectionBrightness, float groundLightRadius, float cloudLightAngle) {
     static final EnvironmentConfig DEFAULT = new EnvironmentConfig(1,165,68);
 

@@ -3,7 +3,7 @@ in vec2 uv;
 out vec4 color;
 uniform sampler2D sceneDepth, colortex3, colortex11, colortex12, depthtex1;
 uniform sampler2D waterMap, mirrorImage;
-uniform bool hasWater, hasClouds, hasWaves;
+uniform bool hasWater, hasMirror, hasClouds, hasWaves;
 uniform vec3 eye, source;
 uniform mat4 inverseClip;
 uniform float plane, flash;
@@ -12,7 +12,7 @@ uniform vec3 tint;
 uniform bool modulate;
 
 vec3 reflected(vec3 p, float depth) {
-    if (!hasWater || depth >= texelFetch(depthtex1,ivec2(gl_FragCoord.xy),0).x) return vec3(0);
+    if (!hasMirror || depth >= texelFetch(depthtex1,ivec2(gl_FragCoord.xy),0).x) return vec3(0);
     ivec2 cell = ivec2(floor(eye.xz + p.xz));
     if (any(lessThan(cell,ivec2(0))) || any(greaterThanEqual(cell,textureSize(waterMap,0)))) return vec3(0);
     float surface = texelFetch(waterMap,cell,0).r;

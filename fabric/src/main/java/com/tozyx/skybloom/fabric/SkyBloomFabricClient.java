@@ -17,13 +17,24 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 public final class SkyBloomFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        com.tozyx.skybloom.client.ClientDiagnostics.initialize(net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment());
         BloomItem.openEditor = DesignerScreen::open;
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
             BloomItem.Launch.TYPE, (launch, context) -> context.client().execute(() -> Preview.receive(launch)));
         DesignLibrary.installExamples();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
             dispatcher.register(ClientCommandManager.literal("skybloom")
+                .then(ClientCommandManager.literal("settings").executes(ctx -> com.tozyx.skybloom.client.PerformanceScreen.open()))
                 .then(ClientCommandManager.literal("editor").executes(ctx -> DesignerScreen.open()))
+                .then(ClientCommandManager.literal("salvo")
+                    .executes(ctx -> Preview.salvo(5))
+                    .then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 16))
+                        .executes(ctx -> Preview.salvo(IntegerArgumentType.getInteger(ctx, "count")))))
+                .then(ClientCommandManager.literal("seed")
+                    .then(ClientCommandManager.literal("random").executes(ctx -> Preview.seedMode(false)))
+                    .then(ClientCommandManager.literal("fixed").executes(ctx -> Preview.seedMode(true))))
+                .then(ClientCommandManager.literal("debug").executes(ctx -> Preview.debug()))
+                .then(ClientCommandManager.literal("clear").executes(ctx -> Preview.clear()))
                 .then(ClientCommandManager.literal("list").executes(ctx -> DesignLibrary.list()))
                 .then(ClientCommandManager.literal("fire")
                     .then(ClientCommandManager.argument("id", StringArgumentType.word())

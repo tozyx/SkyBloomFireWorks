@@ -32,7 +32,8 @@ public final class SkyBloomFabric implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(BloomItem.Launch.TYPE, BloomItem.Launch.CODEC);
         BloomItem.broadcast = (world, launch) -> {
             for (var player : PlayerLookup.around(world, launch.pad(), 256)) {
-                ServerPlayNetworking.send(player, launch);
+                if (ServerPlayNetworking.canSend(player, BloomItem.Launch.TYPE))
+                    ServerPlayNetworking.send(player, launch);
             }
         };
     }

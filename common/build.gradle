@@ -28,12 +28,13 @@ dependencies {
         smokeRuntime "org.lwjgl:${lib}:3.3.3:natives-${nativeName}"
     }
     smokeRuntime 'org.joml:joml:1.10.5'
+    smokeRuntime 'com.google.code.gson:gson:2.10.1'
 }
 tasks.register('gpuSmoke', JavaExec) {
     group = 'verification'
-    dependsOn classes
+    dependsOn testClasses
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
-    classpath = sourceSets.main.output + configurations.smokeRuntime
+    classpath = sourceSets.main.output + sourceSets.test.output + configurations.smokeRuntime
     mainClass = rootProject.file('tools/src/Smoke.java').absolutePath
     if (project.hasProperty('frames')) args rootProject.file(project.property('frames')).absolutePath
     if (nativeName.startsWith('macos')) jvmArgs '-XstartOnFirstThread'

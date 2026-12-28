@@ -10,6 +10,20 @@ public final class Willow implements Effect {
     private final float[] vx = new float[COUNT], vy = new float[COUNT], vz = new float[COUNT];
     private final float[] life = new float[COUNT], width = new float[COUNT];
     private final Palette palette;
+    // The hash has only 256 possible phases. Shells with the same age share the table per worker.
+    private static final ThreadLocal<Flicker> FLICKER = ThreadLocal.withInitial(Flicker::new);
+    private static final class Flicker {
+        float time = Float.NaN;
+        final float[] values = new float[256];
+        float[] at(float now) {
+            if (time != now) {
+                time = now;
+                for (int i = 0; i < 256; i++)
+                    values[i] = .74f + .26f * (float)Math.sin(i + now * .6);
+            }
+            return values;
+        }
+    }
     private int age;
 
     public Willow(long seed, Palette palette) {
@@ -49,6 +63,10 @@ public final class Willow implements Effect {
     @Override public void emit(float partial, Sink sink) {
         if (!alive()) return;
         float t = Math.clamp(partial, 0f, 1f);
+        float[] flickers = FLICKER.get().at(age + t);
+        int step = sink.detail().trailStep();
+        int density = sink.detail().embers();
+        int last = Math.min(TRAIL-1,age);
         int head = age % RING * COUNT;
         for (int i = 0; i < COUNT; i++) {
             float px = x[head+i] + t * vx[i];
@@ -61,6 +79,8 @@ public final class Willow implements Effect {
             }
             for (int j = 0; j < TRAIL && j <= age; j++) {
                 int tick = age - j;
+                // Connect the retained endpoints rather than dropping disconnected segments.
+                if (step>1 && j!=last && j%step!=0 && tick<life[i]) continue;
                 int k = tick % RING * COUNT + i;
                 float tail = (j + t) / TRAIL;
                 float fuel = Math.clamp((life[i] - tick) / 16, 0f, 1f);
@@ -71,8 +91,8 @@ public final class Willow implements Effect {
                     sink.draw(px, py, pz, x[k], y[k], z[k], size * .32f, color, fade * .42f);
                     // Independent square sparks hang briefly behind the falling stars.
                     int hash = (i * 733 + tick * 1999) * 0x45d9f3b;
-                    if ((hash & 3) != 0) {
-                        float flicker = .74f + .26f * (float) Math.sin((hash & 255) + (age + t) * .6);
+                    if ((hash & 3) != 0 && (density==100 || (hash >>> 16)%100<density)) {
+                        float flicker = flickers[hash & 255];
                         float jitter = (((hash >>> 8) & 255) / 255f - .5f) * tail;
                         sink.point(x[k] + jitter, y[k] - tail * tail * 2, z[k],
                             size * (.72f + (hash >>> 30) * .16f), color, fade * flicker);
