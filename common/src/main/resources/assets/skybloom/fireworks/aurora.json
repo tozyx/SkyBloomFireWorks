@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "极光双旋",
+  "seed": 121,
+  "launch": {
+    "height": 70,
+    "speed": 23,
+    "path": "doubleHelix",
+    "radius": 5,
+    "turns": 2.5,
+    "trailColor": "#47FFCB"
+  },
+  "layers": [
+    {
+      "shape": "pinwheel",
+      "count": 16,
+      "speed": 1.65,
+      "colors": [
+        "#F5FFFF",
+        "#47FFCB",
+        "#698CFF"
+      ],
+      "life": 68,
+      "trail": 22,
+      "gravity": 0.004,
+      "jitter": 0.015,
+      "size": 0.49,
+      "tilt": -24,
+      "trailBrightness": 1.3
+    },
+    {
+      "shape": "pinwheel",
+      "count": 12,
+      "speed": 1.08,
+      "colors": [
+        "#698CFF",
+        "#47FFCB",
+        "#F5FFFF"
+      ],
+      "life": 56,
+      "trail": 17,
+      "delay": 8,
+      "gravity": 0.004,
+      "jitter": 0.01,
+      "size": 0.43,
+      "tilt": 32,
+      "roll": 15
+    }
+  ]
+}

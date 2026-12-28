@@ -1,15 +1,15 @@
 package com.tozyx.skybloom.neoforge;
 
-import com.tozyx.skybloom.BloomItem;
 import com.tozyx.skybloom.SkyBloom;
-import com.tozyx.skybloom.client.Preview;
-import com.tozyx.skybloom.client.DesignLibrary;
-import com.tozyx.skybloom.client.DesignerScreen;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import net.minecraft.commands.SharedSuggestionProvider;
-import com.tozyx.skybloom.engine.Burst;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import net.minecraft.commands.Commands;
+import com.tozyx.skybloom.client.command.ClientCommands;
+import com.tozyx.skybloom.client.config.ClientDiagnostics;
+import com.tozyx.skybloom.client.editor.DesignLibrary;
+import com.tozyx.skybloom.client.editor.DesignerScreen;
+import com.tozyx.skybloom.client.launch.LauncherScreen;
+import com.tozyx.skybloom.client.render.Preview;
+import com.tozyx.skybloom.item.BloomItem;
+import com.tozyx.skybloom.item.CustomShell;
+import com.tozyx.skybloom.launch.LauncherMenu;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,8 +22,15 @@ public final class SkyBloomNeoForgeClient {
     @EventBusSubscriber(modid = SkyBloom.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
     public static final class Setup {
         @SubscribeEvent
+        public static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
+            event.register(LauncherMenu.tube.get(),LauncherScreen::new);
+            event.register(LauncherMenu.box.get(),LauncherScreen::new);
+        }
+
+        @SubscribeEvent
         public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
-            com.tozyx.skybloom.client.ClientDiagnostics.initialize(!net.neoforged.fml.loading.FMLEnvironment.production);
+            ClientDiagnostics.initialize(!net.neoforged.fml.loading.FMLEnvironment.production);
+            CustomShell.send = net.neoforged.neoforge.network.PacketDistributor::sendToServer;
             BloomItem.openEditor = DesignerScreen::open;
             SkyBloomNeoForge.receive = Preview::receive;
         }
@@ -31,29 +38,8 @@ public final class SkyBloomNeoForgeClient {
 
     @SubscribeEvent
     public static void commands(RegisterClientCommandsEvent event) {
-        DesignLibrary.installExamples();
-        event.getDispatcher().register(Commands.literal("skybloom")
-                .then(Commands.literal("settings").executes(ctx -> com.tozyx.skybloom.client.PerformanceScreen.open()))
-                .then(Commands.literal("editor").executes(ctx -> DesignerScreen.open()))
-                .then(Commands.literal("salvo")
-                    .executes(ctx -> Preview.salvo(5))
-                    .then(Commands.argument("count", IntegerArgumentType.integer(1, 16))
-                        .executes(ctx -> Preview.salvo(IntegerArgumentType.getInteger(ctx, "count")))))
-                .then(Commands.literal("seed")
-                    .then(Commands.literal("random").executes(ctx -> Preview.seedMode(false)))
-                    .then(Commands.literal("fixed").executes(ctx -> Preview.seedMode(true))))
-                .then(Commands.literal("debug").executes(ctx -> Preview.debug()))
-                .then(Commands.literal("clear").executes(ctx -> Preview.clear()))
-                .then(Commands.literal("list").executes(ctx -> DesignLibrary.list()))
-                .then(Commands.literal("fire")
-                    .then(Commands.argument("id", StringArgumentType.word())
-                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(DesignLibrary.ids(), builder))
-                        .executes(ctx -> DesignLibrary.fire(StringArgumentType.getString(ctx, "id")))))
-                .then(Commands.literal("willow").executes(ctx -> Preview.willow()))
-            .then(Commands.literal("preview")
-                .executes(ctx -> Preview.launch(16384))
-                .then(Commands.argument("count", IntegerArgumentType.integer(1, Burst.MAX_SPARKS))
-                    .executes(ctx -> Preview.launch(IntegerArgumentType.getInteger(ctx, "count"))))));
+        DesignLibrary.initialize();
+        ClientCommands.register(event.getDispatcher());
     }
 
     @SubscribeEvent

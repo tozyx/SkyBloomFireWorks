@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "变色菊",
+  "seed": 241,
+  "layers": [
+    {
+      "shape": "sphere",
+      "star": "colorShift",
+      "count": 380,
+      "speed": 2.12,
+      "life": 76,
+      "trail": 11,
+      "size": 0.34,
+      "gravity": 0.009,
+      "drag": 0.958,
+      "jitter": 0.025,
+      "colors": [
+        "#FF384E",
+        "#FFC537",
+        "#39FFC9",
+        "#7994FF"
+      ]
+    },
+    {
+      "shape": "sphere",
+      "star": "colorShift",
+      "count": 138,
+      "speed": 1.15,
+      "life": 60,
+      "delay": 8,
+      "trail": 8,
+      "size": 0.3,
+      "gravity": 0.012,
+      "jitter": 0.035,
+      "colors": [
+        "#FFFFEC",
+        "#CA84FF",
+        "#FF5191"
+      ]
+    }
+  ],
+  "launch": {
+    "height": 75,
+    "speed": 29
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:barrel"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "skybloom:launch_tube"
+    }
+  ],
+  "result": {
+    "id": "skybloom:firework_box",
+    "count": 1
+  }
+}

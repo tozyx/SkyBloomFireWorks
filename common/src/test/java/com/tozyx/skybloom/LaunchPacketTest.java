@@ -1,5 +1,7 @@
 package com.tozyx.skybloom;
 
+import com.tozyx.skybloom.item.BloomItem;
+
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;

@@ -8,13 +8,29 @@ import java.util.Set;
 /** Versioned editor model. All lengths use blocks and all times use game ticks. */
 public record ShellDesign(int version, String name, int seed, List<Layer> layers, Flash flash,
                           Launch launch, Smoke launchSmoke, Smoke burstSmoke) {
-    public record Launch(float height, float speed, String trailColor, float trailBrightness) {
+    public enum Path { straight, spiral, doubleHelix, sway }
+    public record Launch(float height, float speed, String trailColor, float trailBrightness,
+                         Path path,float radius,float turns) {
+        public Launch(float height,float speed,String color,float brightness) {
+            this(height,speed,color,brightness,Path.straight,2.5f,2);
+        }
+        public int strands() { return path==Path.doubleHelix?2:1; }
+        public float offset(float t,boolean z) {
+            if (path==Path.straight || t<=0 || t>=ticks()) return 0;
+            double u=t/ticks(), angle=u*Math.TAU*turns;
+            double envelope=radius*Math.sin(Math.PI*u);
+            if (path==Path.sway) return (float)(envelope*Math.sin(angle*(z?1.7:1)));
+            return (float)(envelope*(z?Math.sin(angle):Math.cos(angle)));
+        }
         public static final Launch DEFAULT = new Launch(68,28.33f,"auto",1);
         public Launch {
             range("launch.height",height,8,256);
             range("launch.speed",speed,5,160);
             range("launch.trailBrightness",trailBrightness,0,8);
             checkColor(trailColor);
+            if (path==null) throw new IllegalArgumentException("Missing path");
+            range("launch.radius",radius,0,12);
+            range("launch.turns",turns,.25,8);
         }
         public int ticks() { return Math.round(20f*height/speed); }
         public float position(float t) {
@@ -64,19 +80,28 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
 
     public int flashRgb() {
         if (!flash.color.equals("auto")) return Integer.parseInt(flash.color.substring(1),16);
-        var first = layers.stream().min(java.util.Comparator.comparingInt(Layer::delay)).orElseThrow();
+        var first = layers.stream().filter(l->!l.hidden()).min(java.util.Comparator.comparingInt(Layer::delay)).orElse(layers.getFirst());
+        if (first.shape==Shape.canopy && first.star==Star.willow && first.colors.equals(Palette.GOLD_STOPS))
+            return 0xffaa4a;
         int rgb = Integer.parseInt(first.colors.getFirst().substring(1),16);
         return 0x404040 + ((rgb & 0xfcfcfc) >> 2) * 3;
     }
-    public enum Shape { sphere, ring, cross, palm }
+    public enum Shape { sphere, ring, cross, palm, fan, cluster, pinwheel, canopy, fountain }
+    public enum Star { plain, willow, twinkle, bees, colorShift, crackle }
     public record Split(int at, int every, float spinStep, List<Layer> layers) {
         public Split { layers = List.copyOf(layers); }
     }
     public record Layer(Shape shape, int count, float speed, List<String> colors, int delay,
                         int life, int trail, float drag, float gravity, float size,
                         float tilt, float roll, float jitter, float glowIntensity,
-                        float trailBrightness, float afterglowDecay, Split child) {
+                        float trailBrightness, float afterglowDecay, Split child, Star star, int embers,
+                        boolean hidden, float twinkleRate, float beeRange, float blendTime, float crackleRange) {
         public Layer { colors = List.copyOf(colors); }
+
+        public int instances() {
+            int extras=star==Star.willow && embers>0 ? trail : star==Star.crackle ? 4 : 0;
+            return count*(1+trail+extras);
+        }
     }
 
     public ShellDesign {
@@ -117,7 +142,14 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
             range("colors", l.colors.size(), 2, 16);
             for (String c : l.colors)
                 if (!c.matches("#[a-fA-F0-9]{6}")) throw new IllegalArgumentException("Expected #RRGGBB: " + c);
-            costs[0] += copies * l.count * (l.trail + 1);
+            if (l.star==null) throw new IllegalArgumentException("Missing star");
+            range("embers",l.embers,0,100);
+            range("twinkleRate",l.twinkleRate,.1f,4);
+            range("beeRange",l.beeRange,0,4);
+            range("blendTime",l.blendTime,0,1);
+            range("crackleRange",l.crackleRange,0,4);
+            // Hidden layers still participate in validation so showing them again stays safe.
+            costs[0] += copies * l.instances();
             costs[1] += copies;
             range("expanded instances", costs[0], 1, 131072);
             range("expanded layers", costs[1], 1, 512);
@@ -165,27 +197,42 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
         return obj.getAsJsonArray(key);
     }
 
-    private static List<Layer> readLayers(JsonObject parent, int depth) {
+    public static Layer parseLayer(JsonObject layer) {
+        var entries=new JsonArray();
+        entries.add(layer);
+        var layers=readLayers(entries,1);
+        check(layers,1,1,new long[2]);
+        return layers.getFirst();
+    }
+
+    private static List<Layer> readLayers(JsonArray entries, int depth) {
         range("depth", depth, 1, 3);
         var result = new ArrayList<Layer>();
-        for (JsonElement entry : array(parent, "layers")) {
+        for (JsonElement entry : entries) {
             JsonObject o = entry.getAsJsonObject();
             fields(o,"shape","count","speed","colors","delay","life","trail","drag","gravity",
-                "size","tilt","roll","jitter","glowIntensity","trailBrightness","afterglowDecay","child");
+                "size","tilt","roll","jitter","glowIntensity","trailBrightness","afterglowDecay","child","star","embers",
+                "hidden","twinkleRate","beeRange","blendTime","crackleRange");
+            if (o.has("hidden") && (!o.get("hidden").isJsonPrimitive() || !o.getAsJsonPrimitive("hidden").isBoolean()))
+                throw new IllegalArgumentException("hidden must be boolean");
             var colors = new ArrayList<String>();
             for (var c : array(o,"colors")) colors.add(text(c,"colors"));
             Split split = null;
             if (o.has("child")) {
                 var child = o.getAsJsonObject("child");
                 fields(child,"at","every","spinStep","layers");
-                split = new Split(integer(child,"at",0), integer(child,"every",1), (float) number(child,"spinStep",0), readLayers(child,depth+1));
+                split = new Split(integer(child,"at",0), integer(child,"every",1), (float) number(child,"spinStep",0), readLayers(array(child,"layers"),depth+1));
             }
-            result.add(new Layer(Shape.valueOf(text(o.get("shape"),"shape")), integer(o,"count",0),
+            String shape=text(o.get("shape"),"shape");
+            Star star=o.has("star")?Star.valueOf(text(o.get("star"),"star")):Star.plain;
+            result.add(new Layer(Shape.valueOf(shape), integer(o,"count",0),
                 (float)number(o,"speed",0), colors, integer(o,"delay",0), integer(o,"life",55),
                 integer(o,"trail",10), (float)number(o,"drag",.955), (float)number(o,"gravity",.018),
                 (float)number(o,"size",.34), (float)number(o,"tilt",0), (float)number(o,"roll",0),
                 (float)number(o,"jitter",.04), (float)number(o,"glowIntensity",1),
-                (float)number(o,"trailBrightness",1), (float)number(o,"afterglowDecay",1), split));
+                (float)number(o,"trailBrightness",1), (float)number(o,"afterglowDecay",1), split, star, integer(o,"embers",100),
+                o.has("hidden") && o.get("hidden").getAsBoolean(),(float)number(o,"twinkleRate",1),
+                (float)number(o,"beeRange",1),(float)number(o,"blendTime",.2),(float)number(o,"crackleRange",1)));
         }
         return result;
     }
@@ -198,11 +245,13 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
 
     private static Launch readLaunch(JsonObject root) {
         var o=section(root,"launch");
-        fields(o,"height","speed","trailColor","trailBrightness");
+        fields(o,"height","speed","trailColor","trailBrightness","path","radius","turns");
         var d=Launch.DEFAULT;
         return new Launch((float)number(o,"height",d.height),(float)number(o,"speed",d.speed),
             o.has("trailColor")?text(o.get("trailColor"),"trailColor"):d.trailColor,
-            (float)number(o,"trailBrightness",d.trailBrightness));
+            (float)number(o,"trailBrightness",d.trailBrightness),
+            o.has("path")?Path.valueOf(text(o.get("path"),"launch.path")):d.path,
+            (float)number(o,"radius",d.radius),(float)number(o,"turns",d.turns));
     }
 
     private static Smoke readSmoke(JsonObject root,String key,Smoke d) {
@@ -226,7 +275,7 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
                 (float)number(f,"brightness",1),integer(f,"duration",16));
         }
         return new ShellDesign(integer(o,"version",0), text(o.get("name"),"name"),
-            integer(o,"seed",42), readLayers(o,1), flash, readLaunch(o),
+            integer(o,"seed",42), readLayers(array(o,"layers"),1), flash, readLaunch(o),
             readSmoke(o,"launchSmoke",Smoke.LIFT), readSmoke(o,"burstSmoke",Smoke.BURST));
     }
 }

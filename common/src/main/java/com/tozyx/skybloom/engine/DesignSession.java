@@ -10,6 +10,7 @@ public final class DesignSession {
         public int depth() { return path.size()-1; }
     }
     private record State(ShellDesign design, List<Integer> path) {}
+    private static final Gson CLIPBOARD_JSON=new Gson();
     private State state;
     private final Deque<State> past = new ArrayDeque<>(), future = new ArrayDeque<>();
     private List<Row> rows;
@@ -109,9 +110,65 @@ public final class DesignSession {
         return layer;
     }
     public static ShellDesign blank() {
-        return ShellDesign.parse("{\"version\":1,\"name\":\"SkyBloom\",\"layers\":["+fresh(false)+"]}");
+        return blank("Untitled");
+    }
+
+    public static ShellDesign blank(String name) {
+        return ShellDesign.parse("{\"version\":1,\"name\":"+CLIPBOARD_JSON.toJson(name)+",\"layers\":["+fresh(false)+"]}");
     }
     public enum Action { ADD, CHILD, COPY, DELETE, UP, DOWN }
+    /** Insert an immutable snapshot beside the selected layer, preserving its entire subtree. */
+    public void insertLayer(ShellDesign.Layer snapshot) {
+        JsonObject root=json();
+        var path=new ArrayList<>(state.path);
+        int index=path.removeLast()+1;
+        JsonObject parent=node(root,path);
+        JsonArray group=(path.isEmpty()?root:parent.getAsJsonObject("child")).getAsJsonArray("layers");
+        group.asList().add(index,CLIPBOARD_JSON.toJsonTree(snapshot));
+        path.add(index);
+        save(root,path);
+    }
+
+    public enum Placement { AFTER, CHILD, REPLACE }
+    public void applyTemplate(ShellDesign.Layer snapshot,Placement placement) {
+        if (placement==Placement.AFTER) { insertLayer(snapshot); return; }
+        var root=json();
+        var path=new ArrayList<>(state.path);
+        JsonObject target=node(root,path);
+        var copy=CLIPBOARD_JSON.toJsonTree(snapshot).getAsJsonObject();
+        if (placement==Placement.REPLACE) {
+            target.entrySet().clear();
+            copy.entrySet().forEach(e->target.add(e.getKey(),e.getValue()));
+        } else {
+            JsonArray children=childrenOf(target,row().layer.count());
+            path.add(children.size());
+            children.add(copy);
+        }
+        save(root,path);
+    }
+
+    private JsonArray childrenOf(JsonObject layer,int every) {
+        if (!layer.has("child")) {
+            var split=new JsonObject();
+            split.addProperty("at",Math.min(20,row().layer.life()));
+            split.addProperty("every",every);
+            split.add("layers",new JsonArray());
+            layer.add("child",split);
+        }
+        return layer.getAsJsonObject("child").getAsJsonArray("layers");
+    }
+
+    public void toggleHidden(int index) {
+        var root=json();
+        Row target=rows.get(index);
+        node(root,target.path()).addProperty("hidden",!target.layer.hidden());
+        save(root,state.path);
+    }
+
+    public void applyColors(List<String> colors) {
+        change(layer->layer.add("colors",CLIPBOARD_JSON.toJsonTree(colors)));
+    }
+
     public void edit(Action action) {
         JsonObject root = json();
         var path = new ArrayList<>(state.path);
@@ -121,14 +178,7 @@ public final class DesignSession {
         JsonObject layer = group.get(i).getAsJsonObject();
         switch (action) {
             case CHILD -> {
-                if (!layer.has("child")) {
-                    var split = new JsonObject();
-                    split.addProperty("at",Math.min(20,row().layer.life()));
-                    split.addProperty("every",Math.ceilDiv(row().layer.count(),10));
-                    split.add("layers",new JsonArray());
-                    layer.add("child",split);
-                }
-                var children = layer.getAsJsonObject("child").getAsJsonArray("layers");
+                var children = childrenOf(layer,Math.ceilDiv(row().layer.count(),10));
                 path.add(i);
                 path.add(children.size());
                 children.add(fresh(true));

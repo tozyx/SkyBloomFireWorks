@@ -12,6 +12,6 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'SkyBloom'
+rootProject.name = 'SkyBloomFireWorks'
 include 'common', 'fabric', 'neoforge'
 

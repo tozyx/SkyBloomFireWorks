@@ -12,6 +12,17 @@ public final class WillowLaunch implements Effect {
     private final ShellDesign.Launch launch;
     private final int flight, trailColor, tailEnd;
     private int age;
+    private float slopeX, slopeZ;
+
+    public void aim(float yaw,int tilt) {
+        if (tilt<0 || tilt>45 || !Float.isFinite(yaw)) throw new IllegalArgumentException();
+        double slope = Math.tan(Math.toRadians(tilt));
+        slopeX = (float)(-Math.sin(Math.toRadians(yaw))*slope);
+        slopeZ = (float)(Math.cos(Math.toRadians(yaw))*slope);
+    }
+
+    public float travelX() { return height()*slopeX; }
+    public float travelZ() { return height()*slopeZ; }
 
     public WillowLaunch(long seed) {
         this(seed,new Willow(seed,Palette.GOLD));
@@ -57,13 +68,13 @@ public final class WillowLaunch implements Effect {
         if (alive()) smokeAt(age+Math.clamp(partial,0f,1f),sink);
     }
     public void smokeAt(float time,Sink sink) {
-        smoke.emit(time,light.energy(time-flight),sink);
+        smoke.emit(time,light.energy(time-flight),sink,slopeX,slopeZ);
     }
 
     public int flashTint() { return tint; }
     public boolean breakingNow() { return age==flight; }
     public boolean alive() { return age<tailEnd || payload.alive(); }
-    public int capacity() { return payload.capacity()+2+(TAIL+1)*5; }
+    public int capacity() { return payload.capacity()+launch.strands()*(2+(TAIL+1)*5); }
 
     public void tick(ParticleWorkers workers) {
         if (!alive()) return;
@@ -90,26 +101,35 @@ public final class WillowLaunch implements Effect {
             if (core > 0 && light.brightness() > 0)
                 sink.point(0, 0, 0, 1.15f * core, light.color().equals("auto") ? 0xfff3bb : tint,
                     core * light.brightness());
-        } else {
-            sink.point(0, launch.position(time), 0, .38f, 0xfff6d4, 1);
         }
+        emitLift(time,sink,1);
+        if (launch.strands()==2) emitLift(time,sink,-1);
+    }
+
+    private void emitLift(float time,Sink sink,int sign) {
+        if (time>=flight+TAIL) return;
+        float top=launch.position(time);
+        float tx=top*slopeX+sign*launch.offset(time,false);
+        float tz=top*slopeZ+sign*launch.offset(time,true);
+        if (time<flight) sink.point(tx,top,tz,.38f,0xfff6d4,1);
         float strength=launch.trailBrightness();
         if (strength==0) return;
-        float top = launch.position(Math.min(time, flight));
         for (int i = Math.min((int)time, flight - 1); i >= 0 && time - i < TAIL; i--) {
             float elapsed = time - i;
             float fade = 1 - elapsed / TAIL;
             float bottom = launch.position(i);
+            float bx=bottom*slopeX+sign*launch.offset(i,false);
+            float bz=bottom*slopeZ+sign*launch.offset(i,true);
             int rgb = trailColor>=0 ? trailColor : Palette.GOLD.at(.12f + .86f * (1 - fade));
-            if (top > bottom) sink.draw(0, top, 0, 0, bottom, 0, .125f * fade, rgb, strength * fade * .86f);
+            if (top > bottom) sink.draw(tx, top, tz, bx, bottom, bz, .125f * fade, rgb, strength * fade * .86f);
             for (int j = 0; j < 4; j++) {
                 double angle = (4 * i + j) * 2.399963;
                 float spread = elapsed * (.041f + .021f * j);
                 float y = bottom - .008f * elapsed * elapsed + .1f * j;
-                sink.point((float)Math.cos(angle) * spread, y, (float)Math.sin(angle) * spread,
+                sink.point(bx+(float)Math.cos(angle) * spread, y, bz+(float)Math.sin(angle) * spread,
                     (.09f + .035f * j) * fade, rgb, strength * fade * fade);
             }
-            top = bottom;
+            top = bottom; tx=bx; tz=bz;
         }
     }
 }

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "金色扇泉",
+  "seed": 121,
+  "launch": {
+    "height": 60,
+    "speed": 25,
+    "path": "spiral",
+    "radius": 2.2,
+    "turns": 1.5,
+    "trailColor": "#FFB337"
+  },
+  "layers": [
+    {
+      "shape": "fan",
+      "count": 96,
+      "speed": 1.7,
+      "colors": [
+        "#FFFCD5",
+        "#FFB337",
+        "#E04D29"
+      ],
+      "life": 60,
+      "trail": 15,
+      "gravity": 0.014,
+      "jitter": 0.025,
+      "size": 0.43
+    },
+    {
+      "shape": "fountain",
+      "count": 112,
+      "speed": 1.22,
+      "colors": [
+        "#FFF9D9",
+        "#FFCE54",
+        "#FF8A28"
+      ],
+      "life": 58,
+      "trail": 8,
+      "delay": 6,
+      "gravity": 0.018,
+      "jitter": 0.1,
+      "size": 0.4
+    }
+  ]
+}

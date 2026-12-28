@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "银冠",
+  "seed": 713,
+  "layers": [
+    {
+      "shape": "canopy",
+      "star": "willow",
+      "count": 182,
+      "speed": 2.1,
+      "life": 118,
+      "trail": 34,
+      "drag": 0.944,
+      "gravity": 0.04,
+      "size": 0.2,
+      "jitter": 0.04,
+      "embers": 80,
+      "colors": [
+        "#FFFFFF",
+        "#E6F6FF",
+        "#B5DCFF",
+        "#94AFFF",
+        "#5869A2"
+      ]
+    },
+    {
+      "shape": "sphere",
+      "star": "crackle",
+      "count": 144,
+      "speed": 1.58,
+      "delay": 11,
+      "life": 59,
+      "trail": 4,
+      "size": 0.28,
+      "colors": [
+        "#89C6FF",
+        "#FFFFFF",
+        "#BEDFFF"
+      ]
+    }
+  ],
+  "launch": {
+    "height": 78,
+    "speed": 29
+  }
+}

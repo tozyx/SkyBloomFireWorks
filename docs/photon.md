@@ -1,6 +1,6 @@
 # Photon v1.4 水面反射与闪光
 
-使用 Minecraft 1.21.1、NeoForge 21.1.262、Sodium 0.8.15、Iris 1.8.14-beta.1 和 photon_v1.4.zip 的 High 预设测试。在水边或桥上把水面与烟花同时纳入视野。可输入 `/skybloom willow` 或 `/skybloom fire saturn`。无需改动光影压缩包。
+使用 Minecraft 1.21.1、NeoForge 21.1.262、Sodium 0.8.15、Iris 1.8.14-beta.1 和 photon_v1.4.zip 的 High 预设测试。在水边或桥上把水面与烟花同时纳入视野。可输入 `/skybloom fire golden_willow` 或 `/skybloom fire saturn`。无需改动光影压缩包。
 
 * 烟花和环境效果写入 Photon 的浮点场景颜色纹理，之后由光影包执行曝光、泛光和色调映射。默认使用原光影包的水面波纹。
 * 水面倒影复用粒子实例缓冲和镜像视图。只对相机附近 96 × 96 格、已加载的露天水面采样，以最近水面的高度为镜面。瀑布、多高度水池、洞穴和远景模组的水面不在适配范围。倒影不计算反射光路上每个方块的遮挡。

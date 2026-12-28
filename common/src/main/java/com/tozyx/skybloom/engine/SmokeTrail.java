@@ -6,6 +6,7 @@ import java.util.Random;
 final class SmokeTrail {
     private final float[] birth,dx,dy,dz,radius,life;
     private final ShellDesign.Smoke lift, burst;
+    private final float[] pathX,pathZ;
     private final int liftColor,burstColor;
 
     private static int color(String hex) {
@@ -18,23 +19,23 @@ final class SmokeTrail {
         liftColor=color(lift.color());
         burstColor=color(burst.color());
         int total=lift.count()+burst.count();
+        pathX=new float[lift.count()];
+        pathZ=new float[lift.count()];
         birth=new float[total];
         dx=new float[total]; dy=new float[total]; dz=new float[total];
         radius=new float[total]; life=new float[total];
-        // Keep the original 48-puff sequence for legacy designs. Editing lift density
-        // must not reshuffle the later explosion.
+        // Separate streams keep the burst independent of launch smoke density.
         Random liftRandom=new Random(seed);
-        Random burstRandom=new Random(seed);
-        for(int i=0;i<ShellDesign.Smoke.LIFT.count();i++) {
-            burstRandom.nextDouble();
-            burstRandom.nextFloat();
-            burstRandom.nextFloat();
-            burstRandom.nextFloat();
-        }
+        Random burstRandom=new Random(seed ^ 0x5DEECE66DL);
         for (int i=0;i<total;i++) {
             boolean up=i<lift.count();
             var smoke=up?lift:burst;
             birth[i]=up ? i*(float)launch.ticks()/lift.count() : launch.ticks();
+            if (up) {
+                int sign=i%launch.strands()==0?1:-1;
+                pathX[i]=sign*launch.offset(birth[i],false);
+                pathZ[i]=sign*launch.offset(birth[i],true);
+            }
             Random random=up?liftRandom:burstRandom;
             double angle=random.nextDouble()*Math.TAU;
             float speed=(up?random.nextFloat(.3f,1.8f):random.nextFloat(3,25))*smoke.spread();
@@ -49,6 +50,10 @@ final class SmokeTrail {
     int capacity() { return birth.length; }
 
     void emit(float time, float flash, Effect.Sink sink) {
+        emit(time,flash,sink,0,0);
+    }
+
+    void emit(float time,float flash,Effect.Sink sink,float slopeX,float slopeZ) {
         int density = sink.detail().smoke();
         for (int i=0;i<birth.length;i++) {
             // Stable selection by puff identity, never re-roll per frame.
@@ -62,6 +67,7 @@ final class SmokeTrail {
             float x=dx[i]*spread+age*smoke.drift();
             float y=(up?dy[i]:dy[i]*spread)+age*smoke.rise();
             float z=dz[i]*spread;
+            if (up) { x+=dy[i]*slopeX+pathX[i]; z+=dy[i]*slopeZ+pathZ[i]; }
             float size=radius[i]*(.38f+1.15f*(float)Math.sqrt(t));
             float opacity=smoke.opacity()*Math.min(1,age/Math.min(6,life[i]*.25f))*(1-t)*(1-.48f*t);
             int rgb=up?liftColor:burstColor;

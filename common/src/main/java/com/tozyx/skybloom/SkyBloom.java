@@ -8,6 +8,6 @@ public final class SkyBloom {
     private SkyBloom() {}
 
     public static void init() {
-        LogUtils.getLogger().info("SkyBloom initialized");
+        LogUtils.getLogger().info("SkyBloomFireWorks initialized");
     }
 }

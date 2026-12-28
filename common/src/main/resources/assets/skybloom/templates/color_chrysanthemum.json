@@ -1,0 +1,20 @@
+{
+  "layer": {
+    "shape": "sphere",
+    "star": "colorShift",
+    "count": 380,
+    "speed": 2.12,
+    "life": 76,
+    "trail": 11,
+    "size": 0.34,
+    "gravity": 0.009,
+    "drag": 0.958,
+    "jitter": 0.025,
+    "colors": [
+      "#FF384E",
+      "#FFC537",
+      "#39FFC9",
+      "#7994FF"
+    ]
+  }
+}

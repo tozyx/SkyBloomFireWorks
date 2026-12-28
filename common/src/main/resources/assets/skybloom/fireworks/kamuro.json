@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "name": "锦冠",
+  "seed": 357,
+  "layers": [
+    {
+      "shape": "canopy",
+      "star": "willow",
+      "count": 266,
+      "speed": 2.25,
+      "life": 142,
+      "trail": 51,
+      "drag": 0.946,
+      "gravity": 0.035,
+      "size": 0.18,
+      "jitter": 0.04,
+      "embers": 100,
+      "colors": [
+        "#FFFFF5",
+        "#FFEFAD",
+        "#FFCB5D",
+        "#FF9A32",
+        "#AA4923"
+      ],
+      "afterglowDecay": 0.82
+    },
+    {
+      "shape": "sphere",
+      "star": "twinkle",
+      "count": 92,
+      "speed": 1.05,
+      "delay": 12,
+      "life": 70,
+      "trail": 3,
+      "size": 0.24,
+      "gravity": 0.022,
+      "colors": [
+        "#FFFAC5",
+        "#FFAA43"
+      ]
+    }
+  ],
+  "launch": {
+    "height": 88,
+    "speed": 29
+  }
+}

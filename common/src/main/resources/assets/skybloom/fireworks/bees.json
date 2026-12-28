@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "name": "蜂群",
+  "seed": 617,
+  "layers": [
+    {
+      "shape": "sphere",
+      "star": "bees",
+      "count": 96,
+      "speed": 1.55,
+      "life": 78,
+      "trail": 6,
+      "size": 0.42,
+      "gravity": 0.008,
+      "drag": 0.916,
+      "jitter": 0.23,
+      "colors": [
+        "#FFFBCE",
+        "#FFD535",
+        "#FF8629"
+      ]
+    },
+    {
+      "shape": "ring",
+      "star": "bees",
+      "count": 32,
+      "speed": 2.25,
+      "life": 67,
+      "delay": 9,
+      "trail": 5,
+      "size": 0.35,
+      "gravity": 0.01,
+      "tilt": 34,
+      "colors": [
+        "#FFF1BE",
+        "#FF843B"
+      ]
+    }
+  ],
+  "launch": {
+    "height": 58,
+    "speed": 29
+  }
+}

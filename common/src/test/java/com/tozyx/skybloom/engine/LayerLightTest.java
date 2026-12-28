@@ -19,7 +19,7 @@ class LayerLightTest {
         return values;
     }
 
-    @Test void legacyAndExplicitDefaultsMatch() {
+    @Test void omittedAndExplicitDefaultsMatch() {
         var old = design("");
         assertEquals(old, design(",\"glowIntensity\":1,\"trailBrightness\":1,\"afterglowDecay\":1"));
         assertEquals(List.of(1f,.75f*.74f,.5f*.74f,.25f*.74f),sample(old,6));

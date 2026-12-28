@@ -1,0 +1,22 @@
+{
+  "layer": {
+    "shape": "canopy",
+    "star": "willow",
+    "count": 182,
+    "speed": 2.1,
+    "life": 118,
+    "trail": 34,
+    "drag": 0.944,
+    "gravity": 0.04,
+    "size": 0.2,
+    "jitter": 0.04,
+    "embers": 80,
+    "colors": [
+      "#FFFFFF",
+      "#E6F6FF",
+      "#B5DCFF",
+      "#94AFFF",
+      "#5869A2"
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 package com.tozyx.skybloom.mixin;
 
-import com.tozyx.skybloom.client.Preview;
+import com.tozyx.skybloom.client.render.Preview;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;

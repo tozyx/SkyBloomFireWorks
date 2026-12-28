@@ -1,0 +1,82 @@
+package com.tozyx.skybloom.client.render;
+
+import com.tozyx.skybloom.client.config.PerformanceConfig.Warmup;
+import com.tozyx.skybloom.engine.*;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
+/** Warm the real packing jobs using private data only. Never call a graphics API here. */
+final class RenderWarmup {
+    private record Shell(Effect effect,double x,double y,double z) implements EffectBatch.Entry {}
+    final Warmup mode;
+    final WarmupPlan plan = new WarmupPlan();
+    volatile int completed;
+    volatile long workNanos;
+    private volatile boolean cancelled, failed;
+    private volatile Work work;
+    private Thread thread;
+
+    RenderWarmup(Warmup mode) { this.mode = mode; }
+
+    boolean busy() { return thread!=null && thread.isAlive(); }
+    boolean finished() { return cancelled || failed || completed>=mode.batches; }
+
+    String state() {
+        if (mode==Warmup.OFF) return "off";
+        if (failed) return "failed";
+        if (completed>=mode.batches) return "ready";
+        if (cancelled) return completed==0 ? "skipped" : "partial";
+        return busy() ? "running" : plan.status();
+    }
+
+    void startBatch(ParticleWorkers workers) {
+        if (finished() || busy()) return;
+        thread = Thread.ofVirtual().name("SkyBloomFireWorks warmup").start(() -> {
+            long start = System.nanoTime();
+            try {
+                Work current = work;
+                if (cancelled) return;
+                if (current==null) work = current = new Work();
+                if (cancelled) return;
+                current.batch.camera(0,0,0);
+                current.frame.build(current.batch,(completed%10)*.1f,current.data,true,true,workers);
+                completed++;
+            } catch (RuntimeException failure) {
+                failed = true;
+                System.getLogger("SkyBloomFireWorks").log(System.Logger.Level.WARNING,"Warmup failed",failure);
+            } finally {
+                workNanos += System.nanoTime()-start;
+                if (finished()) work = null;
+            }
+        });
+    }
+
+    void cancel() {
+        cancelled = true;
+        work = null;
+    }
+
+    void close() {
+        cancel();
+        if (thread != null) {
+            try { thread.join(); }
+            catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
+        }
+    }
+
+    private final class Work {
+        final EffectBatch<Shell> batch = new EffectBatch<>();
+        final SparkFrame frame = new SparkFrame();
+        final java.nio.FloatBuffer data;
+
+        Work() {
+            for (int i=0; i<mode.shells && !cancelled; i++) {
+                var willow = new WillowLaunch(341+i);
+                for (int t=0; t<93; t++) willow.tick(null);
+                batch.add(new Shell(willow,i*8,68,-88));
+            }
+            data = ByteBuffer.allocateDirect((batch.capacity()+batch.smokeCapacity())*SparkFrame.BYTES)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer();
+        }
+    }
+}

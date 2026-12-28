@@ -1,4 +1,4 @@
-import com.tozyx.skybloom.client.SparkRenderer;
+import com.tozyx.skybloom.client.render.SparkRenderer;
 import com.tozyx.skybloom.engine.Burst;
 import com.tozyx.skybloom.engine.Effect;
 import com.tozyx.skybloom.engine.EffectBatch;
@@ -36,7 +36,7 @@ public class Smoke {
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        long window = glfwCreateWindow(900, 720, "SkyBloom smoke", 0, 0);
+        long window = glfwCreateWindow(900, 720, "SkyBloomFireWorks smoke", 0, 0);
         if (window == 0) throw new AssertionError("Context");
         glfwMakeContextCurrent(window);
         GL.createCapabilities();
@@ -84,8 +84,9 @@ public class Smoke {
             System.out.println("Batch left/right lit pixels: " + left + "/" + right);
             if (batch.drawn() != 1024 || left == 0 || right == 0 || glGetError() != GL_NO_ERROR)
                 throw new AssertionError("Batch placement");
-            com.tozyx.skybloom.client.MirrorSmoke.verify(gpu, batch, proj);
-            com.tozyx.skybloom.client.UploadSmoke.verify();
+            com.tozyx.skybloom.client.render.CloudSmoke.verify(gpu,batch,proj);
+            com.tozyx.skybloom.client.render.MirrorSmoke.verify(gpu, batch, proj);
+            com.tozyx.skybloom.client.render.UploadSmoke.verify();
         } finally {
             glfwDestroyWindow(window);
             glfwTerminate();

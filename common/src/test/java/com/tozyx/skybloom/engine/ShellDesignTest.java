@@ -41,7 +41,7 @@ class ShellDesignTest {
 
     @Test void exampleRoundTripAndGpuBudget() throws Exception {
         for (String id : List.of("peony","saturn","senrin","crossette")) {
-            try (var stream=getClass().getResourceAsStream("/assets/skybloom/shells/"+id+".json")) {
+            try (var stream=getClass().getResourceAsStream("/assets/skybloom/fireworks/"+id+".json")) {
                 assertNotNull(stream);
                 var spec=ShellDesign.parse(new String(stream.readAllBytes(),StandardCharsets.UTF_8));
                 assertEquals(spec,ShellDesign.parse(spec.toJson()));

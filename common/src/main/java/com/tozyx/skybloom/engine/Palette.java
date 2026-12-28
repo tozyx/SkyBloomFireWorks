@@ -2,7 +2,12 @@ package com.tozyx.skybloom.engine;
 
 /** Evenly spaced sRGB stops, sampled over normalized burn time. */
 public final class Palette {
-    public static final Palette GOLD = new Palette(0xfffada, 0xffdb68, 0xffae32, 0xeb6220, 0x782809);
+    static final java.util.List<String> GOLD_STOPS = java.util.List.of("#FFFADA","#FFDB68","#FFAE32","#EB6220","#782809");
+    public static final Palette GOLD = from(GOLD_STOPS);
+
+    static Palette from(java.util.List<String> colors) {
+        return new Palette(colors.stream().mapToInt(c->Integer.parseInt(c.substring(1),16)).toArray());
+    }
     private final int[] stops;
     private final int[] dr, dg, db;
 

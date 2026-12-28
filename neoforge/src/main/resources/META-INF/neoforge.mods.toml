@@ -8,7 +8,7 @@ config="skybloom.mixins.json"
 [[mods]]
 modId="skybloom"
 version="${version}"
-displayName="SkyBloom"
+displayName="SkyBloomFireWorks"
 description="Custom firework design and preview"
 
 [[dependencies.skybloom]]

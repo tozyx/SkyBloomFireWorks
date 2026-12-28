@@ -4,11 +4,13 @@ import java.util.Random;
 
 /** A ballistic canopy with fading, persistent trails. All coordinates are shell-local. */
 public final class Willow implements Effect {
-    private static final int COUNT = 216, TRAIL = 39, RING = TRAIL + 2;
-    private static final float DRAG = .944f, GRAVITY = .046f;
-    private final float[] x = new float[COUNT * RING], y = new float[x.length], z = new float[x.length];
-    private final float[] vx = new float[COUNT], vy = new float[COUNT], vz = new float[COUNT];
-    private final float[] life = new float[COUNT], width = new float[COUNT];
+    private final int count,trail,ring,duration,densityLimit;
+    private final float drag,gravity,glow,tailBrightness,decay;
+    private final float[] x,y,z,vx,vy,vz,life,width;
+    private final float[] initialX,initialY,initialZ,tailFade;
+    private final float ox,oy,oz;
+    private final Curve curve;
+    interface Curve { void write(int t,int index,float[] x,float[] y,float[] z); }
     private final Palette palette;
     // The hash has only 256 possible phases. Shells with the same age share the table per worker.
     private static final ThreadLocal<Flicker> FLICKER = ThreadLocal.withInitial(Flicker::new);
@@ -26,36 +28,88 @@ public final class Willow implements Effect {
     }
     private int age;
 
+    // Preserve the seeded distribution and float rounding of the gold canopy.
+    record Branch(float x,float y,float z,float life,float width) {}
+    static Branch branch(Random rng,int i) {
+        double a = i * 2.39996323 + rng.nextDouble() * .12;
+        double up = rng.nextDouble(-.38, 1);
+        double speed = rng.nextDouble(1.65, 2.42) * (i % 5 == 0 ? .62 : 1);
+        double radial = speed * Math.sqrt(1 - up * up);
+        return new Branch((float)(Math.cos(a)*radial),(float)(up*speed+.64),
+            (float)(Math.sin(a)*radial),(float)(rng.nextDouble(62,91)+26*up),rng.nextFloat(.14f,.27f));
+    }
+
     public Willow(long seed, Palette palette) {
-        this.palette = palette;
-        Random rng = new Random(seed);
-        for (int i = 0; i < COUNT; i++) {
-            double a = i * 2.39996323 + rng.nextDouble() * .12;
-            double up = rng.nextDouble(-.38, 1);
-            double speed = rng.nextDouble(1.65, 2.42) * (i % 5 == 0 ? .62 : 1);
-            double radial = speed * Math.sqrt(1 - up * up);
-            vx[i] = (float) (Math.cos(a) * radial);
-            vz[i] = (float) (Math.sin(a) * radial);
-            vy[i] = (float) (up * speed + .64);
-            life[i] = (float) (rng.nextDouble(62, 91) + 26 * up);
-            width[i] = rng.nextFloat(.14f, .27f);
+        this(palette,null,new float[216],new float[216],new float[216],
+            new float[216],new float[216],0,0,0,null);
+        Random rng=new Random(seed);
+        for (int i=0;i<count;i++) {
+            Branch b=branch(rng,i);
+            vx[i]=b.x; vy[i]=b.y; vz[i]=b.z;
+            life[i]=b.life; width[i]=b.width;
         }
     }
 
-    @Override public int capacity() { return COUNT * (1 + 2 * TRAIL); }
-    @Override public boolean alive() { return age < 117 + TRAIL; }
+    Willow(Palette palette,ShellDesign.Layer layer,float[] sx,float[] sy,float[] sz,
+           float[] life,float[] width,float ox,float oy,float oz,Curve curve) {
+        this.palette=palette;
+        this.life=life; this.width=width;
+        this.ox=ox; this.oy=oy; this.oz=oz;
+        this.curve=curve;
+        count=sx.length;
+        trail=layer==null?39:layer.trail();
+        ring=trail+2;
+        tailFade=new float[trail];
+        duration=(layer==null?117:layer.life())+trail;
+        densityLimit=layer==null?100:layer.embers();
+        drag=layer==null?.944f:layer.drag();
+        gravity=layer==null?.046f:layer.gravity();
+        glow=layer==null?1:layer.glowIntensity();
+        tailBrightness=layer==null?1:layer.trailBrightness();
+        decay=layer==null?1:layer.afterglowDecay();
+        x=new float[count*ring]; y=new float[x.length]; z=new float[x.length];
+        initialX=sx; initialY=sy; initialZ=sz;
+        vx=layer==null?sx:sx.clone();
+        vy=layer==null?sy:sy.clone();
+        vz=layer==null?sz:sz.clone();
+    }
+
+    // Monotonic playback advances only missing ticks. Rewind restores immutable initial velocities.
+    void sampleAt(float time,Sink sink) {
+        if (time<0 || time>=duration) return;
+        int tick=(int)time;
+        if (tick<age) {
+            age=0;
+            System.arraycopy(initialX,0,vx,0,count);
+            System.arraycopy(initialY,0,vy,0,count);
+            System.arraycopy(initialZ,0,vz,0,count);
+            java.util.Arrays.fill(x,0,count,0);
+            java.util.Arrays.fill(y,0,count,0);
+            java.util.Arrays.fill(z,0,count,0);
+        }
+        while (age<tick) tick(null);
+        emit(time-tick,sink);
+    }
+
+    @Override public int capacity() { return count * (1 + 2 * trail); }
+    @Override public boolean alive() { return age < duration; }
 
     @Override public void tick(ParticleWorkers workers) {
         if (!alive()) return;
-        int src = age % RING * COUNT;
-        int dst = (age + 1) % RING * COUNT;
-        for (int i = 0; i < COUNT; i++) {
+        int src = age % ring * count;
+        int dst = (age + 1) % ring * count;
+        if (curve!=null) {
+            curve.write(age+1,dst,x,y,z);
+            age++;
+            return;
+        }
+        for (int i = 0; i < count; i++) {
             x[dst+i] = x[src+i] + vx[i];
             y[dst+i] = y[src+i] + vy[i];
             z[dst+i] = z[src+i] + vz[i];
-            vx[i] *= DRAG;
-            vy[i] = vy[i] * DRAG - GRAVITY;
-            vz[i] *= DRAG;
+            vx[i] *= drag;
+            vy[i] = vy[i] * drag - gravity;
+            vz[i] *= drag;
         }
         age++;
     }
@@ -63,42 +117,51 @@ public final class Willow implements Effect {
     @Override public void emit(float partial, Sink sink) {
         if (!alive()) return;
         float t = Math.clamp(partial, 0f, 1f);
-        float[] flickers = FLICKER.get().at(age + t);
+        float[] flickers = densityLimit==0 || sink.detail().embers()==0 ? null : FLICKER.get().at(age+t);
         int step = sink.detail().trailStep();
-        int density = sink.detail().embers();
-        int last = Math.min(TRAIL-1,age);
-        int head = age % RING * COUNT;
-        for (int i = 0; i < COUNT; i++) {
-            float px = x[head+i] + t * vx[i];
-            float py = y[head+i] + t * vy[i];
-            float pz = z[head+i] + t * vz[i];
+        int density = sink.detail().embers()*densityLimit/100;
+        if (curve!=null) curve.write(age+1,(age+1)%ring*count,x,y,z);
+        int next=(age+1)%ring*count;
+        int last = Math.min(trail-1,age);
+        int head = age % ring * count;
+        // All branches share this frame's decay curve, including custom long-exposure crowns.
+        for (int j=0;j<=last;j++) {
+            float remaining=1-(j+t)/trail;
+            tailFade[j]=decay==1?remaining:(float)Math.pow(remaining,decay);
+        }
+        for (int i = 0; i < count; i++) {
+            if (age>=life[i]+trail) continue;
+            float px = ox+x[head+i] + t * (curve==null ? vx[i] : x[next+i]-x[head+i]);
+            float py = oy+y[head+i] + t * (curve==null ? vy[i] : y[next+i]-y[head+i]);
+            float pz = oz+z[head+i] + t * (curve==null ? vz[i] : z[next+i]-z[head+i]);
             float burn = (age + t) / life[i];
             if (burn < 1) {
                 sink.point(px, py, pz, width[i] * 1.32f, palette.at(.62f * burn),
-                    Math.min(1, (1 - burn) * 5));
+                    Math.min(1, (1 - burn) * 5)*glow);
             }
-            for (int j = 0; j < TRAIL && j <= age; j++) {
+            if (tailBrightness==0) continue;
+            for (int j = 0; j <= last; j++) {
                 int tick = age - j;
                 // Connect the retained endpoints rather than dropping disconnected segments.
                 if (step>1 && j!=last && j%step!=0 && tick<life[i]) continue;
-                int k = tick % RING * COUNT + i;
-                float tail = (j + t) / TRAIL;
+                int k = tick % ring * count + i;
+                float tail = (j + t) / trail;
                 float fuel = Math.clamp((life[i] - tick) / 16, 0f, 1f);
                 if (fuel > 0 && (j != 0 || t > 0)) {
-                    float fade = (1 - tail) * fuel;
+                    float fade = tailFade[j] * fuel * tailBrightness;
                     int color = palette.at(.44f * tick / life[i] + .62f * tail);
                     float size = width[i] * (1 - .7f * tail);
-                    sink.draw(px, py, pz, x[k], y[k], z[k], size * .32f, color, fade * .42f);
+                    sink.draw(px, py, pz, (ox+x[k]), (oy+y[k]), (oz+z[k]), size * .32f, color, fade * .42f);
                     // Independent square sparks hang briefly behind the falling stars.
                     int hash = (i * 733 + tick * 1999) * 0x45d9f3b;
-                    if ((hash & 3) != 0 && (density==100 || (hash >>> 16)%100<density)) {
+                    if (flickers!=null && (hash & 3) != 0 && (density==100 || (hash >>> 16)%100<density)) {
                         float flicker = flickers[hash & 255];
                         float jitter = (((hash >>> 8) & 255) / 255f - .5f) * tail;
-                        sink.point(x[k] + jitter, y[k] - tail * tail * 2, z[k],
+                        sink.point((ox+x[k]) + jitter, (oy+y[k]) - tail * tail * 2, (oz+z[k]),
                             size * (.72f + (hash >>> 30) * .16f), color, fade * flicker);
                     }
                 }
-                px = x[k]; py = y[k]; pz = z[k];
+                px = (ox+x[k]); py = (oy+y[k]); pz = (oz+z[k]);
             }
         }
     }

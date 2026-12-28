@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "skybloom",
   "version": "${version}",
-  "name": "SkyBloom",
+  "name": "SkyBloomFireWorks",
   "description": "Custom firework design and preview",
   "license": "All Rights Reserved",
   "environment": "*",

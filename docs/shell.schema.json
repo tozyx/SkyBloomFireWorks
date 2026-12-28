@@ -18,7 +18,10 @@
         "height": {"type":"number","minimum":8,"maximum":256,"default":68},
         "speed": {"type":"number","minimum":5,"maximum":160,"default":28.33},
         "trailColor": {"$ref":"#/$defs/tint"},
-        "trailBrightness": {"type":"number","minimum":0,"maximum":8,"default":1}
+        "trailBrightness": {"type":"number","minimum":0,"maximum":8,"default":1},
+        "path": {"enum":["straight","spiral","doubleHelix","sway"],"default":"straight"},
+        "radius": {"type":"number","minimum":0,"maximum":12,"default":2.5},
+        "turns": {"type":"number","minimum":0.25,"maximum":8,"default":2}
       }
     },
     "launchSmoke": {"$ref":"#/$defs/smoke"},
@@ -72,12 +75,19 @@
     "layer": {
       "type": "object",
       "properties": {
+        "hidden": {"type":"boolean","default":false},
+        "twinkleRate": {"type":"number","minimum":0.1,"maximum":4,"default":1},
+        "beeRange": {"type":"number","minimum":0,"maximum":4,"default":1},
+        "blendTime": {"type":"number","minimum":0,"maximum":1,"default":0.2},
+        "crackleRange": {"type":"number","minimum":0,"maximum":4,"default":1},
+        "star": {"enum":["plain","willow","twinkle","bees","colorShift","crackle"]},
+        "embers": {"type":"integer","minimum":0,"maximum":100,"default":100},
         "shape": {
           "enum": [
             "sphere",
             "ring",
             "cross",
-            "palm"
+            "palm", "fan", "cluster", "pinwheel", "fountain", "canopy"
           ]
         },
         "count": {
