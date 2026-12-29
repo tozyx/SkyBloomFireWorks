@@ -20,6 +20,8 @@
 | 目录 | 职责 |
 | --- | --- |
 | `engine` | 设计数据、星体运动、粒子模拟与批次预算 |
+| `gameplay` | 服务端规则、工艺授权、进度、燃放统计与命令 |
+| `crafting` | 烟花制作台、菜单和材料计价 |
 | `item` | 预设火箭、自定义烟花、物品数据与批量制作 |
 | `launch` | 发射装置、逐筒装填、菜单、顺序和调度 |
 | `network` | 烟花设计数据的压缩与传输 |
@@ -27,10 +29,15 @@
 | `client/editor` | 设计器、视口、用户作品和图层模板 |
 | `client/config` | 环境配置、性能选项、设置界面与调试开关 |
 | `client/launch` | 发射筒与烟花盒界面 |
-| `client/render` | 试放、渲染、光影、预热、帧统计 |
-| `mixin` | 接入游戏渲染流程 |
+| `client/render` | 试放、通用渲染、预热与帧统计 |
+| `compat/recipes` | JEI、EMI、REI 适配和共用配方页面 |
+| `compat/sodium` | Sodium 设置页与选项同步 |
+| `compat/iris` | Iris 光影状态检测和 Photon 环境、倒影合成 |
+| `compat/mixin` | Iris、Sodium 专用注入，登记在 `skybloom.compat.mixins.json` |
+| `mixin` | 原版渲染、营火和玩家进度注入，登记在 `skybloom.mixins.json` |
 | `common/src/main/resources/assets/skybloom` | 着色器和客户端资源 |
 | `fabric`、`neoforge` | 平台入口、网络、事件和开发环境检测 |
+| `fabric/compat`、`neoforge/compat` | 各平台包内的 Mod Menu 入口和 EMI、REI 注册类 |
 | `common/src/test`、`tools` | 自动化测试、渲染验证和独立工具 |
 
 [性能设置与开发诊断](docs/performance.md) · [渲染后端](docs/rendering.md) · [Photon 倒影](docs/photon.md) · [设计器](docs/editor.md) · [设计格式](docs/designs.md)
@@ -39,7 +46,7 @@
 
 ## 花型和星体
 
-在 `/skybloom editor` 中导入 `golden_willow`、`kamuro`、`silver_crown`、`bees` 或 `color_chrysanthemum`。也可以用 `/skybloom fire` 加对应文件名直接试放。图层支持独立选择轮廓和星体，Ctrl+C、Ctrl+V 可跨作品复用完整子树。详见[设计器操作](docs/editor.md)和[设计格式](docs/designs.md)。新星体需要联机双方均更新。
+在烟花制作台中导入 `golden_willow`、`kamuro`、`silver_crown`、`bees` 或 `color_chrysanthemum`。也可以用 `/skybloom fire` 加对应文件名直接试放。图层支持独立选择轮廓和星体，Ctrl+C、Ctrl+V 可跨作品复用完整子树。详见[设计器操作](docs/editor.md)和[设计格式](docs/designs.md)。新星体需要联机双方均更新。
 
 ## 组合烟花
 
@@ -47,7 +54,11 @@
 
 ## 制作与燃放
 
-在 `/skybloom editor` 点击「制作」，一次制作 1–64 发，每发消耗一枚原版烟花火箭。创造模式免费。将烟花装入普通发射筒、可调发射筒或九发盒，用打火石或红石点火。详见[装填、调角与联机测试](docs/launchers.md)。
+普通工作台可合成红牡丹、橙色扇花、黄色棕榈、绿色十字、青色十字、蓝色星环、紫色星环和白牡丹。黄色和橙色所用的盐可在点燃的营火上用炼药锅煮水获得。右键烟花制作台设计自定义烟花，点击「制作」查看材料，每组 4 发，单次最多 64 发。创造模式免费。将烟花装入普通发射筒、可调发射筒或九发盒，用打火石或红石点火。详见[装填、调角与联机测试](docs/launchers.md)。
+
+## 进度与玩法配置
+
+在原版进度页查看「烟花工艺」。输入 `/skybloom stats` 查询个人制作和燃放统计，`/skybloom research list` 查看当前等级、晋升要求和管理员额外授权。服务器首次启动生成 `config/skybloom/gameplay.json`。标准模式按有效进度数量晋升，默认完成 4、10、16 项分别升为工匠、设计师和大师。点击编辑器左上角的等级可查看各级工艺和原版进度。详见[配置、权限和联机测试](docs/gameplay.md)。
 
 ## 客户端命令
 
@@ -55,7 +66,7 @@
 
 | 子命令 | 功能 |
 | --- | --- |
-| `editor` | 打开设计器 |
+| `editor` | 创造模式直接打开设计器 |
 | `settings` | 打开性能设置 |
 | `fire [名称]` | 留空列出烟花，填写名称试放。Tab 可补全，前缀 @ 指定内置烟花 |
 | `salvo [数量]` | 齐射金柳，默认 5 发，可选 1–16 发 |
@@ -75,7 +86,7 @@ Mod 名称为 SkyBloomFireWorks，注册 ID 为 `skybloom`。预设火箭仅供�
 
 ## 图形化烟花设计器
 
-输入 /skybloom editor 打开[设计器](docs/editor.md)。
+右键烟花制作台或在创造模式输入 `/skybloom editor` 打开[设计器](docs/editor.md)。
 
 ## JSON
 
