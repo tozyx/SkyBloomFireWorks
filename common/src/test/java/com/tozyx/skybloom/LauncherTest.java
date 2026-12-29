@@ -22,6 +22,25 @@ class LauncherTest {
         }
     }
 
+    @Test void workbenchRecipesProduceLoadableSingleLayerShells() throws Exception {
+        for (String id : java.util.List.of("red_peony","blue_ring","yellow_palm","green_cross","orange_fan","white_peony","purple_ring","cyan_cross")) {
+            try (var input = getClass().getResourceAsStream("/data/skybloom/recipe/"+id+".json")) {
+                assertNotNull(input);
+                var recipe = com.google.gson.JsonParser.parseString(new String(input.readAllBytes(),
+                    StandardCharsets.UTF_8)).getAsJsonObject();
+                var result = recipe.getAsJsonObject("result");
+                assertEquals("skybloom:custom_shell",result.get("id").getAsString());
+                var data = result.getAsJsonObject("components").getAsJsonObject("minecraft:custom_data");
+                var design = ShellData.design(data.get("design").getAsString());
+                assertEquals(1,design.layers().size());
+                var layer = design.layers().getFirst();
+                assertEquals(ShellDesign.Star.plain,layer.star());
+                assertFalse(layer.hidden());
+                assertNull(layer.child());
+            }
+        }
+    }
+
     @Test void validatedDataAndBothNetworkDirections() throws Exception {
         var data=sample();
         assertEquals(data,ShellData.parse(data.json()));
@@ -31,6 +50,9 @@ class LauncherTest {
         try {
             var request=new CustomShell.Craft(data.json(),64);
             assertThrows(IllegalArgumentException.class,()->new CustomShell.Craft(data.json(),0));
+            assertThrows(IllegalArgumentException.class,()->new CustomShell.Craft(data.json(),1));
+            assertThrows(IllegalArgumentException.class,()->new CustomShell.Craft(data.json(),5));
+            assertEquals(4,new CustomShell.Craft(data.json(),4).count());
             assertThrows(IllegalArgumentException.class,()->new CustomShell.Craft(data.json(),65));
             CustomShell.Craft.CODEC.encode(buf,request);
             assertEquals(request,CustomShell.Craft.CODEC.decode(buf));
