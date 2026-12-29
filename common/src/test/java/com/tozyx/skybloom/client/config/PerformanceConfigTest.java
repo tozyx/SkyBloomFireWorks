@@ -35,6 +35,10 @@ class PerformanceConfigTest {
         Path file = dir.resolve("skybloom/performance.json");
         var config = PerformanceConfig.read(file);
         assertTrue(config.adaptive);
+        assertEquals(PerformanceConfig.Warmup.OFF,config.warmup());
+        config.warmup=PerformanceConfig.Warmup.SMART;
+        config.save(file);
+        assertEquals(PerformanceConfig.Warmup.SMART,PerformanceConfig.read(file).warmup());
         assertEquals(PerformanceConfig.AUTO, config.target);
         config.save(file);
         assertEquals(PerformanceConfig.AUTO, PerformanceConfig.read(file).target);

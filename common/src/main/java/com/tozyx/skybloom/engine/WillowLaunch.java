@@ -57,11 +57,11 @@ public final class WillowLaunch implements Effect {
     }
 
     public float height() { return launch.height(); }
-    public int forecast(int ahead) {
+    public int forecast(int ahead, Effect.Detail detail) {
         int t=age+ahead-flight;
         if (t<0) return launch.strands()*(2+(TAIL+1)*5);
-        if (payload instanceof LayeredBurst layers) return layers.forecast(t);
-        if (payload instanceof Willow willow) return willow.forecast(t);
+        if (payload instanceof LayeredBurst layers) return layers.forecast(t,detail);
+        if (payload instanceof Willow willow) return willow.forecast(t,detail);
         return payload.alive() ? payload.capacity() : 0;
     }
 

@@ -251,9 +251,9 @@ public final class LayeredBurst implements Effect {
         }
     }
 
-    // Estimate full-detail instances at one shared instant. Compiled groups already
+    // Estimate baseline preset instances at one shared instant. Compiled groups already
     // contain each nested split's absolute delay and multiplicity.
-    int forecast(int time) {
+    int forecast(int time, Effect.Detail detail) {
         int total=0;
         for (Group g : groups) {
             var l=g.layer;
@@ -261,9 +261,10 @@ public final class LayeredBurst implements Effect {
             if (l.hidden() || t<0 || t>=l.life()+l.trail()) continue;
             int live=t<l.life() ? 1 : 0;
             int segments=l.trailBrightness()==0 ? 0 : Math.min(t+1,l.trail())-Math.max(0,t-l.life()+1);
+            segments=Math.ceilDiv(segments,detail.trailStep());
             int n=l.count();
             total+=n*(live+segments);
-            if (g.willow!=null) total+=(int)(n*segments*(.0075*l.embers()));
+            if (g.willow!=null) total+=(int)(n*segments*(.0075*l.embers())*detail.embers()/100);
             if (l.star()==ShellDesign.Star.crackle) total+=live*n*4;
         }
         return total;

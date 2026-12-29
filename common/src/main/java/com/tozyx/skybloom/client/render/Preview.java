@@ -49,7 +49,8 @@ public final class Preview implements AsyncPacking.Source {
     private static int lastTarget;
     private static final boolean FORECAST_ENABLED = !Boolean.getBoolean("skybloom.disableForecast");
     private static final LoadForecast forecast = new LoadForecast();
-    private static boolean forecastDirty = true;
+    private static boolean forecastDirty = true, samplingThroughput;
+    private static Effect.Detail baselineDetail;
 
     public static int automaticTarget() { return autoTarget.fps(); }
     private static final java.nio.file.Path settingsFile = Minecraft.getInstance().gameDirectory.toPath()
@@ -78,11 +79,19 @@ public final class Preview implements AsyncPacking.Source {
         }
         renderer.invalidate();
         settings = draft.copy();
+        resetForecast();
         if (workers!=null) workers.diagnostics(settings.diagnostics());
         LauncherEntity.traceLaunches = settings.diagnostics();
         batch.limits(settings.maxShells(),settings.instances());
         appliedLevel = -1;
         resetRecording();
+    }
+
+    private static void resetForecast() {
+        forecast.reset(settings.instances());
+        baselineDetail=settings.detail(0);
+        forecastDirty=true;
+        samplingThroughput=false;
     }
 
     private static void resetRecording() {
@@ -134,6 +143,7 @@ public final class Preview implements AsyncPacking.Source {
         long now = System.nanoTime();
         if (startupWorld != mc.level) {
             autoTarget.reset(now);
+            resetForecast();
             LauncherEntity.traceLaunches = settings.diagnostics();
             startupWorld = mc.level;
             if (startupWorld == null) metrics.startup.finish();
@@ -145,7 +155,10 @@ public final class Preview implements AsyncPacking.Source {
         var world = mc.isPaused() || !mc.isWindowActive() ? null : mc.level;
         int mode = world == null ? -1 : !ShaderPack.enabled() ? 0 : ShaderPack.photon() ? 2 : 1;
         boolean switched = shaderMode>=0 && mode>=0 && mode!=shaderMode;
-        if (switched) renderer.invalidate();
+        if (switched) {
+            renderer.invalidate();
+            resetForecast();
+        }
         if (world != recording || mode != shaderMode) {
             resetRecording();
             recording = world;
@@ -164,6 +177,7 @@ public final class Preview implements AsyncPacking.Source {
         }
         metrics.startup.frame(now,visible,mode,warmup,action,dispatch,active ? batch.entries().size() : 0);
         if (world == null) {
+            samplingThroughput=false;
             autoTarget.interrupt();
             return;
         }
@@ -179,11 +193,13 @@ public final class Preview implements AsyncPacking.Source {
             adaptive.reset();
             lastTarget = target;
         }
-        if (active && forecastDirty && (settings.diagnostics() || (FORECAST_ENABLED && settings.adaptive()))) {
-            forecast.refresh(batch.entries());
+        boolean predictive=FORECAST_ENABLED && settings.adaptive() && !fallback;
+        samplingThroughput=active && visible && predictive && !warmup.busy();
+        if (active && forecastDirty && (settings.diagnostics() || predictive)) {
+            forecast.refresh(batch.entries(),baselineDetail);
             forecastDirty=false;
         }
-        int predicted=active && settings.adaptive() && FORECAST_ENABLED ? forecast.level(target,mode==2 && settings.reflection(0)>0) : 0;
+        int predicted=active && predictive ? forecast.level(target) : 0;
         adaptive.sample(now-lastFrame,target,settings.adaptive() && active && previousActive);
         if (active && settings.adaptive()) adaptive.anticipate(predicted);
         previousActive = active;
@@ -194,13 +210,21 @@ public final class Preview implements AsyncPacking.Source {
         }
         if (!settings.diagnostics()) return;
         metrics.begin(active ? batch.entries().size() : 0);
-        if (active) metrics.forecast(forecast.peak,forecast.ahead,predicted);
+        if (active) metrics.forecast(forecast.peak,forecast.ahead,predicted,forecast.measured,forecast.targetRate);
         if (active) metrics.quality(settings.adaptive() ? target : 0, appliedLevel,
             batch.detail(),reflection(),warmup.state());
     }
 
     private static void submitted(String path, long start) {
         drawNanos = System.nanoTime() - start;
+        if (samplingThroughput && !fallback && renderer.packNanos>0) {
+            var pipe=renderer.pipeline;
+            // Reused and discarded frames have no completed packing job.
+            if (pipe==null || "fresh".equals(pipe.state)) {
+                long nanos=renderer.packNanos+(pipe==null ? 0 : pipe.simulation);
+                forecast.sample(batch.drawn()+batch.clouds(),nanos,pipe!=null);
+            }
+        }
         if (!settings.diagnostics()) return;
         metrics.drawn(path, batch.drawn(), batch.clouds(), drawNanos);
         if (!fallback) metrics.packing(renderer.packNanos, renderer.uploadNanos, renderer.parallel,

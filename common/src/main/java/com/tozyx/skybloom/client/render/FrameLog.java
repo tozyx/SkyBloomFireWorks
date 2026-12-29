@@ -29,6 +29,7 @@ public final class FrameLog implements AutoCloseable {
         int ranges;
         int target, level, reflection;
         int forecast, ahead, predicted, repeats;
+        double measuredRate, targetRate;
         long sequence, age, pending, simulation, queue;
         Effect.Detail displayed;
         int slots;
@@ -88,11 +89,13 @@ public final class FrameLog implements AutoCloseable {
         current.warmup = warmup;
     }
 
-    void forecast(int count,int ahead,int predicted) {
+    void forecast(int count,int ahead,int predicted,double measuredRate,double targetRate) {
         if (current==null) return;
         current.forecast=count;
         current.ahead=ahead;
         current.predicted=predicted;
+        current.measuredRate=measuredRate;
+        current.targetRate=targetRate;
     }
 
     void pipeline(AsyncPacking pipe) {
@@ -300,7 +303,7 @@ public final class FrameLog implements AutoCloseable {
     }
 
     private static String frames(List<Sample> rows) {
-        var out = new StringBuilder("elapsed_ms,frame_ms,over_33ms,path,shells,sparks,smoke,mirror_candidates,mirror_drawn,lights,ticks,cpu_tick_ms,cpu_submit_ms,gpu_main_ms,gpu_mirror_ms,gpu_environment_ms,cpu_pack_ms,cpu_upload_ms,parallel_pack,upload_mode,spark_draws,adaptive_target,adaptive_level,ember_pct,smoke_pct,trail_step,reflection_quality,warmup,gc_count,gc_ms,join_ms,job_ms,forecast_peak,forecast_ticks,predicted_level,pack_state,display_seq,display_age_ms,reuse_streak,pending_ms,replay_ms,queue_ms,shown_ember_pct,shown_smoke_pct,shown_trail_step,jit_ms,job_cpu_ms,vbo_slots,vbo_expanded,vbo_busy,vbo_reuse\n");
+        var out = new StringBuilder("elapsed_ms,frame_ms,over_33ms,path,shells,sparks,smoke,mirror_candidates,mirror_drawn,lights,ticks,cpu_tick_ms,cpu_submit_ms,gpu_main_ms,gpu_mirror_ms,gpu_environment_ms,cpu_pack_ms,cpu_upload_ms,parallel_pack,upload_mode,spark_draws,adaptive_target,adaptive_level,ember_pct,smoke_pct,trail_step,reflection_quality,warmup,gc_count,gc_ms,join_ms,job_ms,forecast_peak,forecast_ticks,predicted_level,pack_state,display_seq,display_age_ms,reuse_streak,pending_ms,replay_ms,queue_ms,shown_ember_pct,shown_smoke_pct,shown_trail_step,jit_ms,job_cpu_ms,vbo_slots,vbo_expanded,vbo_busy,vbo_reuse,pack_instances_per_sec,target_instances_per_sec\n");
         long origin = rows.getFirst().start;
         for (Sample r : rows) {
             out.append((r.start-origin)/1e6).append(',').append(r.duration/1e6).append(',')
@@ -346,7 +349,8 @@ public final class FrameLog implements AutoCloseable {
                 }
             }
             out.append(',').append(r.slots).append(',').append(r.expanded ? 1 : 0)
-                .append(',').append(r.slotBusy ? 1 : 0).append(',').append(r.slotReuse ? 1 : 0).append('\n');
+                .append(',').append(r.slotBusy ? 1 : 0).append(',').append(r.slotReuse ? 1 : 0)
+                .append(',').append(Math.round(r.measuredRate)).append(',').append(Math.round(r.targetRate)).append('\n');
         }
         return out.toString();
     }

@@ -33,7 +33,7 @@ public final class PerformanceConfig {
         }
         Warmup next() { return values()[(ordinal()+1)%values().length]; }
     }
-    Warmup warmup = Warmup.SMART;
+    Warmup warmup = Warmup.OFF;
     Boolean debug;
 
     public Warmup warmup() { return warmup; }

@@ -25,7 +25,7 @@ Run `/skybloom settings` and hover over an option for details. Save & apply writ
 | trailStep | 1, 2 or 3 ticks between trail samples |
 | reflection | 0 off, 1 half resolution, 2 full resolution for supported shaders |
 | flash | true or false for environmental illumination |
-| warmup | OFF, LIGHT, SMART or FULL. Restart the client to apply |
+| warmup | OFF (default), LIGHT, SMART or FULL. Restart the client to apply. Warmup runs after joining a world to reduce first-render stutter only. It does not increase sustained FPS. |
 | debug | Developer diagnostics. Enabling this writes large logs to `logs/skybloom/` |
 
 ## Environment

@@ -95,15 +95,16 @@ public final class Willow implements Effect {
         emit(time-tick,sink);
     }
 
-    int forecast(int time) {
+    int forecast(int time, Effect.Detail detail) {
         // Integer tick distribution, including the tail left by extinguished branches.
         int heads=0, segments=0;
         for (float duration : life) {
             if (time<duration) heads++;
             int liveEnd=Math.min(time+1,(int)Math.ceil(duration));
-            segments+=Math.max(0,liveEnd-Math.max(0,time+1-trail));
+            int live=Math.max(0,liveEnd-Math.max(0,time+1-trail));
+            segments+=Math.ceilDiv(live,detail.trailStep());
         }
-        return heads+segments+(int)(segments*(.0075*densityLimit));
+        return heads+segments+(int)(segments*(.0075*densityLimit)*detail.embers()/100);
     }
 
     @Override public int capacity() { return count * (1 + 2 * trail); }

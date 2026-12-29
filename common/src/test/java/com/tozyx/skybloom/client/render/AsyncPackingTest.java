@@ -75,24 +75,63 @@ class AsyncPackingTest {
         }
     }
 
+    @Test void measuredThroughputIgnoresSmallFramesAndOutliers() {
+        var forecast=new LoadForecast();
+        forecast.reset(524288);
+        forecast.peak=400_000;
+        for (int i=0;i<10;i++) forecast.sample(1000,100_000,true);
+        for (int i=0;i<4;i++) forecast.sample(50_000,1_000_000,true);
+        assertEquals(0,forecast.level(100));
+        forecast.sample(50_000,100_000_000,true);
+        assertEquals(50_000_000,forecast.measured,1);
+        assertEquals(40_000_000,forecast.targetRate,1);
+        assertEquals(1,forecast.level(100));
+        assertEquals(2,forecast.level(120));
+        forecast.sample(50_000,1_000_000,false);
+        assertEquals(0,forecast.level(120));
+    }
+
+    @Test void budgetsReserveDifferentHeadroomAtTheSameMeasuredRate() {
+        var forecast=new LoadForecast();
+        int[] budgets={131072,262144,524288,786432,1048576};
+        double[] fractions={.65,.72,.80,.84,.88};
+        for (int i=0;i<budgets.length;i++) {
+            forecast.reset(budgets[i]);
+            assertEquals(0,forecast.targetRate,0);
+            for (int j=0;j<5;j++) forecast.sample(100_000,2_000_000,true);
+            assertEquals(50_000_000*fractions[i],forecast.targetRate,1);
+        }
+    }
+
+    @Test void presetDetailChangesEstimatedWillowDemand() {
+        var shell=new WillowLaunch(42);
+        for (int t=0;t<shell.flight()+30;t++) shell.tick(null);
+        int high=shell.forecast(8,Effect.Detail.FULL);
+        int medium=shell.forecast(8,new Effect.Detail(75,75,1));
+        int low=shell.forecast(8,new Effect.Detail(50,50,2));
+        assertTrue(high>medium && medium>low && low>0);
+    }
+
     @Test void overlapIsPredictedBeforePeakAndCannotForceLevelThree() {
         var forecast = new LoadForecast();
+        forecast.reset(524288);
+        for (int i=0;i<5;i++) forecast.sample(80_000,1_000_000,true);
         var shell = new WillowLaunch(42);
         var entries = java.util.Collections.nCopies(60,new Source(shell,null,0));
-        forecast.refresh(entries);
-        assertEquals(0,forecast.level(101,true));
+        forecast.refresh(entries,Effect.Detail.FULL);
+        assertEquals(0,forecast.level(101));
         for (int t=0;t<shell.flight()+30;t++) shell.tick(null);
-        forecast.refresh(entries);
+        forecast.refresh(entries,Effect.Detail.FULL);
         assertEquals(8,forecast.ahead);
-        assertEquals(2,forecast.level(101,true));
-        assertEquals(0,forecast.level(30,true));
+        assertEquals(2,forecast.level(101));
+        assertEquals(0,forecast.level(30));
         var adaptive = new AdaptiveQuality();
         adaptive.anticipate(2);
         adaptive.anticipate(0);
         assertEquals(2,adaptive.level());
         for (int i=0;i<120;i++) adaptive.sample(10_000_000,60,true);
         assertEquals(0,adaptive.level());
-        forecast.refresh(List.of());
+        forecast.refresh(List.of(),Effect.Detail.FULL);
         assertEquals(0,forecast.peak);
     }
 }
