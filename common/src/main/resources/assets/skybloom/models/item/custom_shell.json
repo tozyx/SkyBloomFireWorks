@@ -1,6 +1,39 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "minecraft:item/firework_star"
-  }
+    "layer0": "skybloom:item/custom_shell",
+    "layer1": "skybloom:item/custom_shell_band"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "skybloom:item/custom_shell_white"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "skybloom:item/custom_shell_black"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 3
+      },
+      "model": "skybloom:item/custom_shell_vermilion"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 4
+      },
+      "model": "skybloom:item/custom_shell_rope"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 5
+      },
+      "model": "skybloom:item/custom_shell_cylinder"
+    }
+  ]
 }

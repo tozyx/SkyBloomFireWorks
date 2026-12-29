@@ -1,0 +1,37 @@
+{
+  "display": {
+    "icon": {
+      "id": "skybloom:salt"
+    },
+    "title": {
+      "translate": "advancement.skybloom.salt"
+    },
+    "description": {
+      "translate": "advancement.skybloom.salt.desc",
+      "extra": [
+        {
+          "text": "\n"
+        },
+        {
+          "translate": "rank.skybloom.eligible",
+          "color": "aqua"
+        }
+      ]
+    },
+    "announce_to_chat": false,
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#skybloom:flame_materials/salt"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "skybloom:progression/palette"
+}

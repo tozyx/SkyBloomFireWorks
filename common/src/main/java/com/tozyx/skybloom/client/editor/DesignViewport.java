@@ -13,13 +13,13 @@ import org.lwjgl.system.MemoryStack;
 import static org.lwjgl.opengl.GL32C.*;
 
 /** A world-independent viewport using the normal instance renderer on the GUI thread. */
-final class DesignViewport implements Effect, AutoCloseable {
+public final class DesignViewport implements Effect, AutoCloseable {
     private final SparkRenderer renderer = new SparkRenderer();
     private WillowLaunch burst;
     private boolean software;
     float time, yaw, pitch, zoom;
-    DesignViewport() { reset(); }
-    void reset() { yaw = 0; pitch = -.57f; zoom = 1; }
+    public DesignViewport() { reset(); }
+    public void reset() { burst=null; yaw = 0; pitch = -.57f; zoom = 1; }
     public boolean alive() { return true; }
     public int capacity() { return burst.capacity(); }
     public int smokeCapacity() { return burst.smokeCapacity(); }
@@ -29,7 +29,14 @@ final class DesignViewport implements Effect, AutoCloseable {
         burst.sampleAt(time,(x,y,z,u,v,w,r,c,e) -> sink.draw(x,y,z,u,v,w,r*1.32f,c,e));
     }
 
-    void render(GuiGraphics g, WillowLaunch effect, int x, int y, int w, int h) {
+    public void rotate(double x,double y) {
+        yaw+=x*.014f;
+        pitch=Math.clamp(pitch+(float)y*.014f,-1.56f,1.56f);
+    }
+    public void zoom(double delta) { zoom=Math.clamp(zoom*(float)Math.pow(1.12,delta),.3f,4f); }
+    public void seek(float ticks) { time=ticks; }
+
+    public void render(GuiGraphics g, WillowLaunch effect, int x, int y, int w, int h) {
         burst = effect;
         var view = new Matrix4f().translation(0,2,-122).rotateX(pitch).rotateY((float)Math.PI+yaw);
         float progress=Math.clamp(time/burst.flight(),0f,1f);

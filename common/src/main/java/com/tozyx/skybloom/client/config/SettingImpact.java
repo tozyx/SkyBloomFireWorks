@@ -5,14 +5,14 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 /** Relative sensitivity under load, shared by the standalone screen and Sodium. */
-enum SettingImpact {
+public enum SettingImpact {
     LOW(ChatFormatting.GREEN), MEDIUM(ChatFormatting.YELLOW),
     HIGH(ChatFormatting.GOLD), VARIES(ChatFormatting.GRAY);
 
     private final ChatFormatting color;
     SettingImpact(ChatFormatting color) { this.color = color; }
 
-    static SettingImpact forKey(String key) {
+    public static SettingImpact forKey(String key) {
         return switch (key) {
             case "preset", "shells", "budget", "adaptive", "trails", "reflection" -> HIGH;
             case "smoke", "embers", "debug" -> MEDIUM;

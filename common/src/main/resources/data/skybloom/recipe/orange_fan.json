@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "skybloom:shell_casing"
+    },
+    {
+      "item": "skybloom:fuse"
+    },
+    {
+      "item": "minecraft:gunpowder"
+    },
+    {
+      "tag": "skybloom:flame_materials/salt"
+    },
+    {
+      "item": "minecraft:iron_nugget"
+    }
+  ],
+  "result": {
+    "id": "skybloom:custom_shell",
+    "count": 4,
+    "components": {
+      "minecraft:custom_data": {
+        "design": "{\"version\":1,\"name\":\"Orange Fan\",\"layers\":[{\"shape\":\"fan\",\"count\":96,\"colors\":[\"#FF9328\",\"#FE5E19\"],\"speed\":1.5,\"life\":48,\"trail\":7}]}"
+      },
+      "minecraft:item_name": "{\"translate\": \"item.skybloom.orange_fan\"}",
+      "minecraft:dyed_color": {
+        "rgb": 16749352,
+        "show_in_tooltip": false
+      }
+    }
+  }
+}

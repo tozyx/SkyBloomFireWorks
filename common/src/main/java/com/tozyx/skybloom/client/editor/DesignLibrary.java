@@ -29,11 +29,11 @@ public final class DesignLibrary {
     }
 
     // Localize packaged designs only. Saved designs always retain the author's name.
-    private static ShellDesign localized(String id) throws IOException {
+    public static ShellDesign localized(String id) throws IOException {
         var d=BundledFireworks.read(id);
         String key="gui.skybloom.firework."+id;
         String name=net.minecraft.locale.Language.getInstance().getOrDefault(key,d.name());
-        return new ShellDesign(d.version(),name,d.seed(),d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke());
+        return new ShellDesign(d.version(),name,d.seed(),d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing());
     }
 
     static ShellDesign read(String id) throws IOException {

@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "skybloom:shell_casing"
+    },
+    {
+      "item": "skybloom:fuse"
+    },
+    {
+      "item": "minecraft:gunpowder"
+    },
+    {
+      "item": "minecraft:quartz"
+    }
+  ],
+  "result": {
+    "id": "skybloom:custom_shell",
+    "count": 4,
+    "components": {
+      "minecraft:custom_data": {
+        "design": "{\"version\":1,\"name\":\"White Peony\",\"layers\":[{\"shape\":\"sphere\",\"count\":120,\"colors\":[\"#FFFFFF\",\"#EEEEFF\"],\"speed\":1.5,\"life\":48,\"trail\":7}]}"
+      },
+      "minecraft:item_name": "{\"translate\": \"item.skybloom.white_peony\"}",
+      "minecraft:dyed_color": {
+        "rgb": 16777215,
+        "show_in_tooltip": false
+      }
+    }
+  }
+}

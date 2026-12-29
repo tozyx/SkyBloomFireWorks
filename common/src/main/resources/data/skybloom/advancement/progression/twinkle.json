@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:glowstone_dust"
+    },
+    "title": {
+      "translate": "advancement.skybloom.twinkle"
+    },
+    "description": {
+      "translate": "advancement.skybloom.twinkle.desc",
+      "extra": [
+        {
+          "text": "\n"
+        },
+        {
+          "translate": "rank.skybloom.eligible",
+          "color": "aqua"
+        }
+      ]
+    },
+    "announce_to_chat": false,
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "skybloom:progression/blue"
+}

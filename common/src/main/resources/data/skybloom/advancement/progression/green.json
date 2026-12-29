@@ -1,0 +1,41 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:firework_star",
+      "components": {
+        "minecraft:firework_explosion": {
+          "shape": "small_ball",
+          "colors": [
+            4648038
+          ],
+          "fade_colors": [],
+          "has_trail": false,
+          "has_twinkle": false
+        }
+      }
+    },
+    "title": {
+      "translate": "advancement.skybloom.green"
+    },
+    "description": {
+      "translate": "advancement.skybloom.green.desc",
+      "extra": [
+        {
+          "text": "\n"
+        },
+        {
+          "translate": "rank.skybloom.eligible",
+          "color": "aqua"
+        }
+      ]
+    },
+    "announce_to_chat": false,
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "skybloom:progression/palette"
+}

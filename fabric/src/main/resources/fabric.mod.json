@@ -6,11 +6,14 @@
   "description": "Custom firework design and preview",
   "license": "All Rights Reserved",
   "environment": "*",
-  "mixins": ["skybloom.mixins.json"],
+  "mixins": ["skybloom.mixins.json", "skybloom.fabric.mixins.json", "skybloom.compat.mixins.json"],
   "entrypoints": {
     "main": ["com.tozyx.skybloom.fabric.SkyBloomFabric"],
-    "modmenu": ["com.tozyx.skybloom.fabric.SkyBloomModMenu"],
-    "sodium:config_api_user": ["com.tozyx.skybloom.client.config.SodiumSettings"],
+    "jei_mod_plugin": ["com.tozyx.skybloom.compat.recipes.BloomJei"],
+    "emi": ["com.tozyx.skybloom.compat.recipes.BloomEmi"],
+    "rei_client": ["com.tozyx.skybloom.compat.recipes.BloomRei"],
+    "modmenu": ["com.tozyx.skybloom.fabric.compat.SkyBloomModMenu"],
+    "sodium:config_api_user": ["com.tozyx.skybloom.compat.sodium.SodiumSettings"],
     "client": ["com.tozyx.skybloom.fabric.SkyBloomFabricClient"]
   },
   "depends": {

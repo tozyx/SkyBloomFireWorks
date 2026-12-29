@@ -1,0 +1,26 @@
+// Compile against public APIs only. No recipe viewer is bundled or required at runtime.
+repositories {
+    maven {
+        url = 'https://maven.architectury.dev/'
+        content { includeGroup 'dev.architectury' }
+    }
+    maven {
+        url = 'https://maven.terraformersmc.com/releases'
+        content { includeGroup 'dev.emi' }
+    }
+    maven {
+        url = 'https://maven.shedaniel.me'
+        content {
+            includeGroup 'me.shedaniel'
+            includeGroup 'me.shedaniel.cloth'
+        }
+    }
+}
+
+def platform = project.name == 'neoforge' ? 'neoforge' : 'fabric'
+dependencies {
+    modCompileOnly("dev.architectury:architectury-${platform}:13.0.6") { transitive = false }
+    modCompileOnly("dev.emi:emi-${platform}:1.1.22+1.21.1:api") { transitive = false }
+    modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-${platform}:16.0.799") { transitive = false }
+    compileOnly("me.shedaniel.cloth:basic-math:0.6.1") { transitive = false }
+}

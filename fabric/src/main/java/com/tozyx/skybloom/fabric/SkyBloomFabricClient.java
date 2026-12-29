@@ -7,9 +7,16 @@ import com.tozyx.skybloom.client.editor.DesignerScreen;
 import com.tozyx.skybloom.client.launch.LauncherScreen;
 import com.tozyx.skybloom.client.render.Preview;
 import com.tozyx.skybloom.item.BloomItem;
+import com.tozyx.skybloom.crafting.TableMenu;
+import com.tozyx.skybloom.gameplay.GameplayView;
 import com.tozyx.skybloom.item.CustomShell;
+import com.tozyx.skybloom.item.GuideBook;
+import com.tozyx.skybloom.client.guide.GuideInput;
 import com.tozyx.skybloom.launch.LauncherMenu;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -18,10 +25,21 @@ public final class SkyBloomFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientDiagnostics.initialize(net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment());
+        ColorProviderRegistry.ITEM.register(CustomShell::tint,BuiltInRegistries.ITEM.get(CustomShell.ID));
         CustomShell.send = net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking::send;
+        net.minecraft.client.gui.screens.MenuScreens.register(TableMenu.type.get(),DesignerScreen.TableScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(LauncherMenu.tube.get(),LauncherScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(LauncherMenu.box.get(),LauncherScreen::new);
+        KeyBindingHelper.registerKeyBinding(GuideInput.LOOKUP);
+        GuideInput.binding(()->KeyBindingHelper.getBoundKeyOf(GuideInput.LOOKUP));
+        net.minecraft.client.KeyMapping.resetMapping();
+        GuideBook.open = GuideInput::home;
+        net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register(
+            (stack,context,flag,lines)->GuideInput.tooltip(stack,lines));
+        ClientTickEvents.END_CLIENT_TICK.register(client->GuideInput.tick());
         BloomItem.openEditor = DesignerScreen::open;
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+            GameplayView.TYPE, (view,context) -> context.client().execute(() -> GameplayView.client=view));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
             BloomItem.Launch.TYPE, (launch, context) -> context.client().execute(() -> Preview.receive(launch)));
         DesignLibrary.initialize();

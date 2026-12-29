@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "skybloom:shell_casing"
+    },
+    {
+      "item": "skybloom:fuse"
+    },
+    {
+      "item": "minecraft:gunpowder"
+    },
+    {
+      "item": "minecraft:iron_nugget"
+    }
+  ],
+  "result": {
+    "id": "skybloom:custom_shell",
+    "count": 4,
+    "components": {
+      "minecraft:custom_data": {
+        "design": "{\"version\":1,\"name\":\"Red Peony\",\"layers\":[{\"shape\":\"sphere\",\"count\":120,\"colors\":[\"#C02E26\",\"#FF523B\"],\"speed\":1.5,\"life\":48,\"trail\":7}]}"
+      },
+      "minecraft:item_name": "{\"translate\": \"item.skybloom.red_peony\"}",
+      "minecraft:dyed_color": {
+        "rgb": 12594726,
+        "show_in_tooltip": false
+      }
+    }
+  }
+}

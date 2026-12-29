@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:enchanted_book"
+    },
+    "title": {
+      "translate": "advancement.skybloom.twenty"
+    },
+    "description": {
+      "translate": "advancement.skybloom.twenty.desc",
+      "extra": [
+        {
+          "text": "\n"
+        },
+        {
+          "translate": "rank.skybloom.eligible",
+          "color": "aqua"
+        }
+      ]
+    },
+    "announce_to_chat": false,
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "skybloom:progression/five"
+}

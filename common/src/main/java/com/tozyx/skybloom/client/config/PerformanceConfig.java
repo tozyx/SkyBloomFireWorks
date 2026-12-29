@@ -21,7 +21,7 @@ public final class PerformanceConfig {
     public enum Warmup {
         OFF("quality.off",0,0,0,0), LIGHT("quality.light",2,8,5000,100),
         SMART("quality.smart",3,64,5000,75), FULL("quality.full",8,32,0,12);
-        final String label;
+        public final String label;
         public final int shells, batches;
         public final long delay, interval;
         Warmup(String label,int shells,int batches,int delayMs,int intervalMs) {
@@ -47,11 +47,34 @@ public final class PerformanceConfig {
 
     boolean adaptive = true, flash = true;
 
+    // External settings screens bind a draft and keep their own copies of the allowed values.
+    public static int[] shellOptions() { return SHELLS.clone(); }
+    public static int[] budgetOptions() { return BUDGETS.clone(); }
+    public static int[] targetOptions() { return TARGETS.clone(); }
+    public static int[] densityOptions() { return DENSITY.clone(); }
+    public static String presetName(int index) { return NAMES[index]; }
+
+    public void setMaxShells(int value) { maxShells = value; }
+    public void setInstances(int value) { instances = value; }
+    public void setAdaptive(boolean value) { adaptive = value; }
+    public void setTarget(int value) { target = value; }
+    public int embers() { return embers; }
+    public void setEmbers(int value) { embers = value; }
+    public int smoke() { return smoke; }
+    public void setSmoke(int value) { smoke = value; }
+    public int trailStep() { return trailStep; }
+    public void setTrailStep(int value) { trailStep = value; }
+    public int reflection() { return reflection; }
+    public void setReflection(int value) { reflection = value; }
+    public void setFlash(boolean value) { flash = value; }
+    public void setDebug(boolean value) { debug = value; }
+    public void setWarmup(Warmup value) { warmup = value; }
+
     public PerformanceConfig copy() {
         return JSON.fromJson(JSON.toJson(this), PerformanceConfig.class);
     }
 
-    void preset(int index) {
+    public void preset(int index) {
         maxShells = new int[]{32,48,64,128}[index];
         instances = new int[]{131072,262144,524288,1048576}[index];
         embers = index == 0 ? 50 : index == 1 ? 75 : 100;
@@ -61,7 +84,7 @@ public final class PerformanceConfig {
         flash = true;
     }
 
-    int preset() {
+    public int preset() {
         var other = new PerformanceConfig();
         for (int i=0; i<4; i++) {
             other.preset(i);

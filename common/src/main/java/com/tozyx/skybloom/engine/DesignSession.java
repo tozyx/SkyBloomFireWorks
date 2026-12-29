@@ -41,7 +41,19 @@ public final class DesignSession {
         }
     }
 
+    public void casing(ShellDesign.Casing style) {
+        if (style!=design().casing()) commit(new State(design().withCasing(style),state.path));
+    }
+
     private void apply(State next) {
+        // Casing changes reuse all immutable simulation inputs, including during undo/redo.
+        if (state!=null && state.path.equals(next.path) && state.design.layers()==next.design.layers()
+                && state.design.seed()==next.design.seed() && state.design.launch()==next.design.launch()
+                && state.design.flash()==next.design.flash() && state.design.launchSmoke()==next.design.launchSmoke()
+                && state.design.burstSmoke()==next.design.burstSmoke()) {
+            state=next;
+            return;
+        }
         var tree = new ArrayList<Row>();
         flatten(tree, next.design.layers(), List.of(), 0);
         int n=0;
@@ -92,12 +104,12 @@ public final class DesignSession {
 
     public void flash(ShellDesign.Flash flash) {
         var d = design();
-        commit(new State(new ShellDesign(d.version(), d.name(), d.seed(), d.layers(), flash,d.launch(),d.launchSmoke(),d.burstSmoke()),state.path));
+        commit(new State(new ShellDesign(d.version(), d.name(), d.seed(), d.layers(), flash,d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing()),state.path));
     }
 
     public void metadata(String name, int seed) {
         var d=design();
-        commit(new State(new ShellDesign(1,name,seed,d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke()),state.path));
+        commit(new State(new ShellDesign(1,name,seed,d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing()),state.path));
     }
 
     private static JsonObject fresh(boolean child) {

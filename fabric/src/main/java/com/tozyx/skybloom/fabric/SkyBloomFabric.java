@@ -1,6 +1,14 @@
 package com.tozyx.skybloom.fabric;
 
+import com.tozyx.skybloom.crafting.TableMenu;
+import com.tozyx.skybloom.crafting.FireworkTable;
+import com.tozyx.skybloom.gameplay.GameplayCommands;
+import com.tozyx.skybloom.gameplay.GameplayConfig;
+import com.tozyx.skybloom.gameplay.GameplayView;
+import com.tozyx.skybloom.gameplay.Progress;
 import com.tozyx.skybloom.item.CustomShell;
+import com.tozyx.skybloom.item.GuideBook;
+import com.tozyx.skybloom.item.SaltItem;
 
 import com.tozyx.skybloom.item.BloomItem;
 import com.tozyx.skybloom.launch.*;
@@ -31,13 +39,31 @@ public final class SkyBloomFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         SkyBloom.init();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server ->
+            GameplayConfig.start(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()));
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
+            (dispatcher,context,selection) -> GameplayCommands.register(dispatcher));
+        PayloadTypeRegistry.playS2C().register(GameplayView.TYPE,GameplayView.CODEC);
+        GameplayView.send = (player,view) -> ServerPlayNetworking.send(player,view);
+        ServerPlayConnectionEvents.JOIN.register((handler,sender,server) -> Progress.login(handler.player));
         var tubeMenu = Registry.register(BuiltInRegistries.MENU,ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"launch_tube"),
             new MenuType<LauncherMenu>((id,inv)->new LauncherMenu(id,inv,null,1),FeatureFlags.VANILLA_SET));
         var boxMenu = Registry.register(BuiltInRegistries.MENU,ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"firework_box"),
             new MenuType<LauncherMenu>((id,inv)->new LauncherMenu(id,inv,null,9),FeatureFlags.VANILLA_SET));
         LauncherMenu.tube=()->tubeMenu;
         LauncherMenu.box=()->boxMenu;
+        var tableId = ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"firework_table");
+        var menu = Registry.register(BuiltInRegistries.MENU,tableId,
+            new MenuType<TableMenu>(TableMenu::new,FeatureFlags.VANILLA_SET));
+        TableMenu.type = () -> menu;
+        var table = Registry.register(BuiltInRegistries.BLOCK,tableId,new FireworkTable());
         var items = new ArrayList<Item>();
+        items.add(Registry.register(BuiltInRegistries.ITEM,GuideBook.ID,new GuideBook()));
+        items.add(Registry.register(BuiltInRegistries.ITEM,tableId,new BlockItem(table,new Item.Properties())));
+        items.add(Registry.register(BuiltInRegistries.ITEM,SaltItem.ID,new SaltItem()));
+        for (String material : java.util.List.of("shell_casing","fuse","copper_nugget"))
+            items.add(Registry.register(BuiltInRegistries.ITEM,ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,material),
+                new Item(new Item.Properties())));
         for (String id : BloomItem.TYPES) {
             var item = Registry.register(BuiltInRegistries.ITEM,
                 ResourceLocation.fromNamespaceAndPath(SkyBloom.ID, id), new BloomItem(id));

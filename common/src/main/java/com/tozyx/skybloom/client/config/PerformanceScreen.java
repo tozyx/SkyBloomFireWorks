@@ -25,8 +25,11 @@ public final class PerformanceScreen extends Screen {
     private boolean error;
 
     private final Screen parent;
-    // Installed only by Sodium's optional client entry point. No Sodium types on the fallback path.
-    static java.util.function.Function<Screen, Screen> sodiumPage;
+    private static java.util.function.Function<Screen, Screen> externalPage;
+
+    public static void registerExternalPage(java.util.function.Function<Screen, Screen> factory) {
+        externalPage = factory;
+    }
 
     private PerformanceScreen(Screen parent) {
         super(Component.literal(tr("settings.title")));
@@ -34,12 +37,12 @@ public final class PerformanceScreen extends Screen {
     }
 
     public static Screen create(Screen parent) {
-        if (sodiumPage != null) {
+        if (externalPage != null) {
             try {
-                Screen screen = sodiumPage.apply(parent);
+                Screen screen = externalPage.apply(parent);
                 if (screen != null) return screen;
             } catch (RuntimeException | LinkageError ex) {
-                LogUtils.getLogger().warn("Cannot open Sodium settings, using SkyBloom settings", ex);
+                LogUtils.getLogger().warn("Cannot open external settings, using SkyBloom settings", ex);
             }
         }
         return new PerformanceScreen(parent);
@@ -55,7 +58,7 @@ public final class PerformanceScreen extends Screen {
         return 1;
     }
 
-    static Component targetLabel(int target) {
+    public static Component targetLabel(int target) {
         if (target != AUTO) return Component.literal(target + " FPS");
         if (Minecraft.getInstance().level == null) return Component.translatable("gui.skybloom.settings.auto");
         return Component.translatable("gui.skybloom.settings.auto_fps", Preview.automaticTarget());

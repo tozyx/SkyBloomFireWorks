@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "skybloom:shell_casing"
+    },
+    {
+      "item": "skybloom:fuse"
+    },
+    {
+      "item": "minecraft:gunpowder"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "id": "skybloom:custom_shell",
+    "count": 4,
+    "components": {
+      "minecraft:custom_data": {
+        "design": "{\"version\":1,\"name\":\"Purple Ring\",\"layers\":[{\"shape\":\"ring\",\"count\":72,\"colors\":[\"#AC45F0\",\"#DB8BFF\"],\"speed\":1.5,\"life\":48,\"trail\":7}]}"
+      },
+      "minecraft:item_name": "{\"translate\": \"item.skybloom.purple_ring\"}",
+      "minecraft:dyed_color": {
+        "rgb": 11290096,
+        "show_in_tooltip": false
+      }
+    }
+  }
+}

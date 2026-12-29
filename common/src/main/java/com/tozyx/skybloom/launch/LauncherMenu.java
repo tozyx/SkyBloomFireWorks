@@ -51,7 +51,19 @@ public final class LauncherMenu extends AbstractContainerMenu {
     }
 
     @Override public void clicked(int slot,int button,ClickType type,Player p) {
-        if (stillValid(p)) super.clicked(slot,button,type,p);
+        if (!stillValid(p)) return;
+        if (entity==null) {
+            super.clicked(slot,button,type,p);
+            return;
+        }
+        // A drag or shift-click can change several one-shell slots in one action.
+        var before = new ItemStack[count];
+        for (int i=0;i<count;i++) before[i]=entity.ammo.getItem(i);
+        super.clicked(slot,button,type,p);
+        for (int i=0;i<count;i++) {
+            var now=entity.ammo.getItem(i);
+            if (now!=before[i]) entity.loaders[i]=now.isEmpty()?null:p.getUUID();
+        }
     }
 
     @Override public ItemStack quickMoveStack(Player p,int index) {
@@ -91,6 +103,7 @@ public final class LauncherMenu extends AbstractContainerMenu {
                     if (source<0) break;
                     p.getInventory().removeItem(source,1);
                 }
+                entity.loaders[j]=p.getUUID();
                 entity.ammo.setItem(j,sample.copyWithCount(1));
             }
         } else entity.interval=Math.clamp(interval()+(i==0?-1:1),1,100);

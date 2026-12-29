@@ -6,7 +6,16 @@ import com.tozyx.skybloom.client.editor.PresetLibrary.Kind;
 import com.tozyx.skybloom.client.render.Preview;
 import com.tozyx.skybloom.engine.DesignSession;
 import com.tozyx.skybloom.engine.ShellDesign;
+import com.tozyx.skybloom.gameplay.GameplayView;
+import com.tozyx.skybloom.gameplay.Research;
+import com.tozyx.skybloom.gameplay.RankRules;
 import com.tozyx.skybloom.item.CustomShell;
+import com.tozyx.skybloom.crafting.ShellCost;
+import com.tozyx.skybloom.crafting.FlameColor;
+import net.minecraft.world.item.ItemStack;
+import com.tozyx.skybloom.crafting.TableMenu;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.world.entity.player.Inventory;
 import com.tozyx.skybloom.item.ShellData;
 import java.math.BigDecimal;
 import java.nio.file.*;
@@ -22,14 +31,17 @@ import org.lwjgl.glfw.GLFW;
 import static com.tozyx.skybloom.client.UiText.tr;
 import static com.tozyx.skybloom.engine.DesignSession.Action.*;
 
-public final class DesignerScreen extends Screen {
+public class DesignerScreen extends Screen {
     private static final int PAPER=0xffc6c6c6, INK=0xff303030, WHITE=0xffffffff, GOLD=0xffffd766;
     private static final String[] SHAPES={"editor.sphere","editor.ring","editor.cross","editor.palm","editor.fan","editor.cluster","editor.wreath","editor.canopy","editor.fountain"};
     private static final String[] STARS={"editor.plain","editor.willow","editor.twinkle","editor.bees","editor.shift","editor.crackle"};
     private static ShellDesign.Layer copiedLayer;
     private static final int[] SWATCHES={0xfff8dd,0xffce42,0xff8629,0xff3458,0xff65be,0xbd75ff,
         0x6465ff,0x319fff,0x33edff,0x30efac,0x99eb42,0xffffff};
-    private static DesignerScreen last;
+    private static DesignSession project;
+    private static ShellDesign saved;
+    private ShellCost cost;
+    private int costPage;
     private final DesignSession session;
     private final DesignViewport camera = new DesignViewport();
     private final List<Hit> hits=new ArrayList<>();
@@ -37,10 +49,11 @@ public final class DesignerScreen extends Screen {
         boolean contains(double a,double b) { return a>=x && a<x+w && b>=y && b<y+h; }
     }
     private record Field(String label,String key,Number value,String step) {}
-    private enum Dialog { VALUE, COLOR, IMPORT, EXPORT, REPLACE, NAME, CRAFT, LIBRARY }
+    private enum Dialog { VALUE, COLOR, IMPORT, EXPORT, REPLACE, NAME, CRAFT, RANK, LIBRARY }
     private enum Section {
         STAR("editor.star_traits"), BASIC("editor.basic"), MOTION("editor.motion"), LIGHT("editor.glow"), SPLIT("editor.split_group"),
-        FLIGHT("editor.flight"), LIFT_LIGHT("editor.lift_trail"), SMOKE("editor.smoke_style"), DRIFT("editor.smoke_motion"), FLASH("editor.flash_group");
+        FLIGHT("editor.flight"), LIFT_LIGHT("editor.lift_trail"), SMOKE("editor.smoke_style"), DRIFT("editor.smoke_motion"), FLASH("editor.flash_group"),
+        APPEARANCE("editor.appearance");
         final String label;
         Section(String label) { this.label=label; }
     }
@@ -49,7 +62,7 @@ public final class DesignerScreen extends Screen {
     private final Map<String,List<String>> swatchCache=new HashMap<>();
     private Kind browsing;
     private DesignSession.Placement placement=DesignSession.Placement.AFTER;
-    private static final int[] QUANTITIES={1,4,9,16,32,64};
+    private static final int[] QUANTITIES={4,8,12,16,32,64};
     private Dialog dialog;
     private enum Page { LAYERS, LAUNCH, SMOKE, FLASH }
     private Page page=Page.LAYERS;
@@ -61,28 +74,74 @@ public final class DesignerScreen extends Screen {
     private int fileScroll, treeScroll, propScroll, maxProp, mx,my,left,right,top,bottom,barLeft,barRight,barY;
     private boolean playing, orbit, seeking;
     private long clock, noticeUntil;
-    private ShellDesign saved;
 
-    private DesignerScreen(ShellDesign design) {
-        super(Component.translatable("item.skybloom.designer"));
-        session=new DesignSession(design);
-        saved=design;
+    private DesignerScreen(Component title) {
+        super(title);
+        if (project == null) {
+            try { saved = DesignLibrary.read("@saturn"); }
+            catch (Exception e) {
+                LogUtils.getLogger().warn("Cannot open default shell",e);
+                saved = DesignSession.blank(tr("editor.untitled"));
+            }
+            var player=Minecraft.getInstance().player;
+            if (player!=null && !player.isCreative() && (Research.required(saved) & ~GameplayView.client.unlocked())!=0)
+                saved=DesignSession.blank(tr("editor.untitled"));
+            project = new DesignSession(saved);
+        }
+        session = project;
         camera.time=flight()+Math.min(32,session.burst().duration()*.55f);
+    }
+
+    public static final class TableScreen extends DesignerScreen implements MenuAccess<TableMenu> {
+        private final TableMenu menu;
+
+        public TableScreen(TableMenu menu, Inventory inventory, Component title) {
+            super(title);
+            this.menu = menu;
+        }
+
+        @Override public TableMenu getMenu() { return menu; }
+
+        @Override public void onClose() {
+            if (minecraft.player != null && minecraft.player.containerMenu == menu)
+                minecraft.player.closeContainer();
+            else super.onClose();
+        }
+    }
+
+    public static void importRecipe(ShellDesign design) {
+        var mc = Minecraft.getInstance();
+        var player = mc.player;
+        mc.tell(() -> {
+            if (player == null || player != mc.player) return;
+            if (player.containerMenu != player.inventoryMenu && !(player.containerMenu instanceof TableMenu))
+                player.closeContainer();
+            if (project == null) {
+                saved = design;
+                project = new DesignSession(design);
+            }
+            DesignerScreen screen = player.containerMenu instanceof TableMenu menu
+                ? new TableScreen(menu,player.getInventory(),Component.translatable("block.skybloom.firework_table"))
+                : new DesignerScreen(Component.translatable("item.skybloom.designer"));
+            mc.setScreen(screen);
+            if (!design.equals(project.design())) screen.load(design);
+            if (screen.requiresTable()) screen.info(Component.translatable("recipe.skybloom.pending").getString());
+        });
+    }
+
+    private boolean requiresTable() {
+        return !(this instanceof TableScreen) && !minecraft.player.isCreative() && GameplayView.client.table();
     }
 
     public static int open() {
         Minecraft mc=Minecraft.getInstance();
-        // Chat closes after executing the client command. Install the screen on the next client task.
         mc.tell(() -> {
-            if (mc.level==null) return;
-            if (last==null) {
-                try { last=new DesignerScreen(DesignLibrary.read("@saturn")); }
-                catch (Exception e) {
-                    LogUtils.getLogger().warn("Cannot open default shell",e);
-                    last=new DesignerScreen(DesignSession.blank(tr("editor.untitled")));
-                }
+            if (mc.player == null) return;
+            if (!mc.player.isCreative() && GameplayView.client.table()) {
+                mc.player.displayClientMessage(Component.translatable("message.skybloom.table"),true);
+                return;
             }
-            mc.setScreen(last);
+            mc.setScreen(new DesignerScreen(Component.translatable("item.skybloom.designer")));
         });
         return 1;
     }
@@ -106,6 +165,7 @@ public final class DesignerScreen extends Screen {
     }
 
     @Override protected void init() {
+        badgeView=null;
         var window=minecraft.getWindow();
         int pixels=pixelScale(window.getWidth(),window.getHeight(),(int)window.getGuiScale());
         uiScale=(float)(pixels/window.getGuiScale());
@@ -119,7 +179,7 @@ public final class DesignerScreen extends Screen {
         barLeft=65; barRight=canvasWidth-9; barY=bottom+18;
         clock=System.nanoTime();
         orbit=seeking=false;
-        if (dialog!=null) {
+        if (dialog!=null && dialog!=Dialog.RANK) {
             createInput(edit.getValue());
             if (dialog==Dialog.REPLACE) edit.setEditable(false);
         }
@@ -179,20 +239,136 @@ public final class DesignerScreen extends Screen {
     private void hit(int x,int y,int w,int h,Runnable action) {
         hits.add(new Hit(x,y,w,h,action));
     }
-    private int rockets() {
-        return minecraft.player.getInventory().items.stream()
-            .filter(stack->stack.is(net.minecraft.world.item.Items.FIREWORK_ROCKET))
-            .mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
+    private static final String[] ROMAN={"","I","II","III","IV"};
+
+    private String rankHint(int missing) {
+        var view=GameplayView.client;
+        int target=Research.minimumRank(missing);
+        return tr("editor.rank_needed",RankRules.label(target),view.ranks().threshold(target)-view.completed());
+    }
+
+    private void goalHover(int feature,int x,int y,int w,int h) {
+        if (dialog!=null || mx<x || mx>=x+w || my<y || my>=y+h || minecraft.player.isCreative()) return;
+        int missing=feature & ~GameplayView.client.unlocked();
+        if (missing!=0) hoverText=rankHint(missing);
+    }
+
+    private void openRanks() {
+        playing=orbit=seeking=false;
+        dialog=Dialog.RANK;
+        label=tr("editor.rank_title");
+        hits.clear();
+    }
+
+    private void drawRanks(GuiGraphics g,int x,int y,int w,int h) {
+        var view=GameplayView.client;
+        int rank=view.rank(), count=view.completed(), missing=missingResearch();
+        int target=Research.minimumRank(missing);
+        String status=rank==4 ? tr("editor.rank_max",count)
+            : tr("editor.rank_progress",count,view.ranks().threshold(rank+1));
+        text(g,status,x+100,y+8,w-110,INK);
+        text(g,missing!=0 ? rankHint(missing) : tr("editor.rank_ready"),x+10,y+25,w-20,
+            missing!=0 ? 0xff842020 : 0xff20502d);
+        for (int i=1;i<=4;i++) {
+            int row=y+42+(i-1)*35;
+            int accent=i==rank?GOLD:i==target && missing!=0?0xffff9561:i<rank?0xff89ce9c:0xff999999;
+            g.fill(x+9,row,x+w-9,row+33,i==rank?0xff364568:0xff34363d);
+            g.fill(x+9,row,x+12,row+33,accent);
+            String title=ROMAN[i]+"  "+RankRules.label(i).getString();
+            if (i==rank) title+="  "+tr("editor.current_rank");
+            text(g,title,x+17,row+5,w-135,accent);
+            text(g,tr("editor.rank_at",view.ranks().threshold(i)),x+w-110,row+5,96,WHITE);
+            text(g,Component.translatable("rank.skybloom."+i+".effects").getString(),x+17,row+19,w-34,WHITE);
+        }
+        int half=(w-24)/2;
+        button(g,tr("editor.advancements"),x+10,y+h-27,half,18,()->{
+            var connection=minecraft.getConnection();
+            if (connection==null) return;
+            var advancements=connection.getAdvancements();
+            var root=advancements.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                com.tozyx.skybloom.SkyBloom.ID,"progression/root"));
+            if (root!=null) advancements.setSelectedTab(root,false);
+            minecraft.setScreen(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(advancements,this));
+        });
+        button(g,tr("editor.close"),x+14+half,y+h-27,half,18,this::dismiss);
+    }
+
+    private GameplayView badgeView;
+    private String badgeText, badgeTip;
+    private int badgeWidth;
+
+    private void rankBadge(GuiGraphics g,int x,int w) {
+        var view=GameplayView.client;
+        int rank=view.rank();
+        boolean hover=mx>=x && mx<x+w && my>=5 && my<21;
+        g.fill(x,5,x+w,21,hover?0xff495c89:0xff343d52);
+        if (view!=badgeView || w!=badgeWidth) {
+            badgeView=view;
+            badgeWidth=w;
+            String name=RankRules.label(rank).getString();
+            String progress=rank==4?"":"  "+view.completed()+"/"+view.ranks().threshold(rank+1);
+            badgeText=ROMAN[rank]+" "+name+progress;
+            if (font.width(badgeText)>w-4) badgeText=ROMAN[rank]+progress;
+            if (font.width(badgeText)>w-4) badgeText=ROMAN[rank];
+            badgeTip=name+progress+" · "+tr("editor.rank_title");
+        }
+        center(g,badgeText,x,8,w,GOLD);
+        if (rank<4) g.fill(x,19,x+w*view.completed()/view.ranks().threshold(rank+1),21,GOLD);
+        hit(x,5,w,16,this::openRanks);
+        if (hover) hoverText=badgeTip;
+    }
+
+    private ShellDesign checkedDesign;
+    private int required;
+    private GameplayView quotedRules;
+    private boolean quotedCreative;
+
+    private int missingResearch() {
+        if (minecraft.player.isCreative() || GameplayView.client.unlocked()==Research.ALL) return 0;
+        if (checkedDesign!=session.design()) {
+            checkedDesign=session.design();
+            required=Research.required(checkedDesign);
+        }
+        return required & ~GameplayView.client.unlocked();
+    }
+
+    private String restricted(int feature) {
+        return !minecraft.player.isCreative() && (feature & ~GameplayView.client.unlocked())!=0 ? "§6[×] §r" : "";
+    }
+
+    private boolean quoteChanged() {
+        var view=GameplayView.client;
+        return quotedRules.price()!=view.price() || quotedRules.table()!=view.table()
+            || quotedCreative!=minecraft.player.isCreative() || missingResearch()!=0;
     }
 
     private void craft() {
-        ask(Dialog.CRAFT,tr("editor.batch"),"1",raw->{
+        if (requiresTable()) {
+            info(Component.translatable("message.skybloom.table").getString());
+            return;
+        }
+        if (missingResearch()!=0) { openRanks(); return; }
+        quotedRules=GameplayView.client;
+        quotedCreative=minecraft.player.isCreative();
+        costPage = 0;
+        if (!quotedCreative && quotedRules.price()>0) {
+            if (session.rows().stream().allMatch(row -> row.layer().hidden()))
+                throw new IllegalArgumentException(tr("editor.hidden_all"));
+            cost = new ShellCost(session.design(),quotedRules.price());
+        } else cost = null;
+        ask(Dialog.CRAFT,tr("editor.batch"),Integer.toString(ShellCost.BATCH_SIZE),raw->{
+            if (quoteChanged()) throw new IllegalArgumentException(tr("editor.rules_changed"));
             int quantity;
             try { quantity=Integer.parseInt(raw); }
             catch (NumberFormatException invalid) { throw new IllegalArgumentException(tr("editor.integer")); }
-            if (quantity<1 || quantity>64) throw new IllegalArgumentException(tr("editor.range"));
-            if (!minecraft.player.isCreative() && rockets()<quantity)
-                throw new IllegalArgumentException(tr("editor.rockets"));
+            if (!ShellCost.validQuantity(quantity)) throw new IllegalArgumentException(tr("editor.range"));
+            if (cost != null) {
+                for (var entry : cost.required(quantity).entrySet()) {
+                    int missing = entry.getValue() - ShellCost.available(minecraft.player.getInventory(),entry.getKey());
+                    if (missing > 0) throw new IllegalArgumentException(Component.translatable(
+                        "message.skybloom.missing",entry.getKey().getDescription(),missing).getString());
+                }
+            }
             String data=ShellData.of(session.design()).json();
             CustomShell.send.accept(new CustomShell.Craft(data,quantity));
             info(tr("editor.request",quantity));
@@ -237,8 +413,16 @@ public final class DesignerScreen extends Screen {
         int bw=Math.clamp((canvasWidth-98)/8,25,47);
         for (int i=0;i<names.length;i++) {
             x-=bw;
-            button(g,names[i],x,5,bw,16,acts[i]);
+            if (i==2 && missingResearch()!=0) {
+                button(g,tr("editor.locked"),x,5,bw,16,acts[i]);
+                if (mx>=x && mx<x+bw && my>=5 && my<21) hoverText=rankHint(missingResearch());
+            } else button(g,names[i],x,5,bw,16,acts[i]);
             x-=2;
+        }
+        if (GameplayView.client.gated() && !minecraft.player.isCreative() && x>=65) {
+            int badgeWidth=Math.min(136,Math.max(21,x-65));
+            rankBadge(g,x-badgeWidth,badgeWidth);
+            x-=badgeWidth+3;
         }
         String title=(session.design().equals(saved)?"":"* ")+session.design().name();
         String visible=font.plainSubstrByWidth(title,Math.max(0,x-28));
@@ -461,11 +645,12 @@ public final class DesignerScreen extends Screen {
 
     private void launchProperties(GuiGraphics g,int x,int w) {
         var l=session.design().launch();
-        button(g,tr("editor.path")+new String[]{tr("editor.straight"),tr("editor.spiral"),tr("editor.double"),tr("editor.sway")}[l.path().ordinal()]+"  >",x,top+18,w,15,()->{
+        button(g,restricted(Research.path(l.path()))+tr("editor.path")+new String[]{tr("editor.straight"),tr("editor.spiral"),tr("editor.double"),tr("editor.sway")}[l.path().ordinal()]+"  >",x,top+18,w,15,()->{
             var paths=ShellDesign.Path.values();
             session.changeSection("launch",o->o.addProperty("path",paths[(l.path().ordinal()+1)%paths.length].name()));
             focusPage();
         });
+        goalHover(Research.path(l.path()),x,top+18,w,15);
         int y=top+34;
         if (heading(g,x,y,w,Section.FLIGHT)) {
             numeric(g,x,y+16,w,new Field(tr("editor.height"),"launch.height",l.height(),"1"));
@@ -513,6 +698,44 @@ public final class DesignerScreen extends Screen {
         } else button(g,label,x,top+18,w,15,()->{burstSmoke=after;propScroll=0;focusPage();});
     }
 
+    private static final ShellDesign.Casing[] CASINGS = ShellDesign.Casing.values();
+    private final ItemStack[] casingIcons = new ItemStack[CASINGS.length];
+    private List<ShellDesign.Layer> bandLayers;
+    private int bandColor = -1;
+
+    private int appearance(GuiGraphics g,int x,int y,int w) {
+        if (bottom-y>=58) {
+            if (!heading(g,x,y,w,Section.APPEARANCE)) return y+16;
+            y+=16;
+        }
+        var design=session.design();
+        if (bandLayers!=design.layers()) {
+            int rgb=FlameColor.bandRgb(design);
+            if (rgb!=bandColor) {
+                bandColor=rgb;
+                for (int i=0;i<CASINGS.length;i++) casingIcons[i]=CustomShell.icon(CASINGS[i],rgb);
+            }
+            bandLayers=design.layers();
+        }
+        for (int i=0;i<CASINGS.length;i++) {
+            var style=CASINGS[i];
+            int a=x+i*w/CASINGS.length, b=x+(i+1)*w/CASINGS.length-1;
+            boolean selected=style==design.casing();
+            boolean hover=mx>=a && mx<b && my>=y && my<y+20;
+            g.fill(a,y,b,y+20,selected?GOLD:hover?WHITE:0xff343434);
+            g.fill(a+1,y+1,b-1,y+19,selected?0xff515e80:hover?0xff636778:0xff252630);
+            if (hover) hoverText=tr("editor.casing_"+style.name());
+            hit(a,y,b-a,20,()->session.casing(style));
+        }
+        // Keep the item depth below dialogs and hover labels.
+        g.pose().pushPose();
+        g.pose().translate(0,0,-100);
+        for (int i=0;i<CASINGS.length;i++)
+            g.renderItem(casingIcons[i],x+(2*i+1)*w/(2*CASINGS.length)-8,y+2);
+        g.pose().popPose();
+        return y+22;
+    }
+
     private void properties(GuiGraphics g) {
         int x=right+6,w=canvasWidth-right-14;
         panel(g,right+1,top,canvasWidth-right-3,bottom-top-2,PAPER,false);
@@ -531,17 +754,19 @@ public final class DesignerScreen extends Screen {
         }
         var layer=session.row().layer();
         int shape=layer.shape().ordinal();
-        button(g,tr("editor.shape")+tr(SHAPES[shape])+"  >",x,top+18,w,16,()->{
+        button(g,restricted(Research.shape(layer.shape()))+tr("editor.shape")+tr(SHAPES[shape])+"  >",x,top+18,w,16,()->{
             session.change(o->o.addProperty("shape",ShellDesign.Shape.values()[(shape+1)%SHAPES.length].name()));
             changed();
         });
-        button(g,tr("editor.star")+tr(STARS[layer.star().ordinal()])+"  >",x,top+36,w,16,()->{
+        button(g,restricted(Research.star(layer.star()))+tr("editor.star")+tr(STARS[layer.star().ordinal()])+"  >",x,top+36,w,16,()->{
             var stars=ShellDesign.Star.values();
             session.change(o->o.addProperty("star",stars[(layer.star().ordinal()+1)%stars.length].name()));
             folded.remove(Section.STAR);
             propScroll=0;
             changed();
         });
+        goalHover(Research.shape(layer.shape()),x,top+18,w,16);
+        goalHover(Research.star(layer.star()),x,top+36,w,16);
         var colors=layer.colors();
         int strip=w-30;
         for (int i=0;i<colors.size();i++) {
@@ -557,7 +782,8 @@ public final class DesignerScreen extends Screen {
         button(g,"-",x+w-14,top+54,14,15,colors.size()==2?null:()->session.change(o->o.getAsJsonArray("colors").remove(colors.size()-1)));
         button(g,tr("editor.palettes"),x,top+71,w/2-1,15,()->browse(Kind.COLORS));
         button(g,tr("editor.save_colors"),x+w/2+1,top+71,w-w/2-1,15,()->savePreset(Kind.COLORS));
-        drawFields(g,x,top+89,w,fields());
+        int fieldTop=appearance(g,x,top+89,w);
+        drawFields(g,x,fieldTop,w,fields());
     }
 
     private void drawFields(GuiGraphics g,int x,int start,int w,List<Field> fields) {
@@ -601,6 +827,8 @@ public final class DesignerScreen extends Screen {
         }
         text(g,tr("editor.zoom")+Math.round(camera.zoom*100)+"%",x+5,y+5,w-40,0xffb7c7e9);
         text(g,tr("editor.particles")+session.burst().reserved()+(w>=185?" / 131072":""),x+5,y+17,w-10,0xffb7c7e9);
+        if (missingResearch()!=0)
+            text(g,rankHint(missingResearch()),x+5,y+29,w-10,0xffffbe62);
         button(g,tr("editor.home"),x+w-39,y+3,36,14,camera::reset);
         if (dialog==null && System.nanoTime()>=noticeUntil) center(g,w>162?tr("editor.drag_zoom"):tr("editor.rotate"),x,y+h-13,w,0xffb0bbd4);
     }
@@ -679,11 +907,12 @@ public final class DesignerScreen extends Screen {
         camera.time=flight()+Math.min(32,session.burst().duration()*.5f);
         changed();
     }
-    private int boxWidth() { return Math.min(320,canvasWidth-20); }
+    private int boxWidth() { return Math.min(dialog == Dialog.CRAFT || dialog == Dialog.RANK ? 392 : 320,canvasWidth-20); }
     private int boxHeight() {
         return switch (dialog) {
             case LIBRARY -> 212;
-            case CRAFT -> 143;
+            case RANK -> 221;
+            case CRAFT -> cost == null ? 143 : 221;
             case IMPORT -> 214;
             case COLOR -> 117;
             default -> 93;
@@ -815,20 +1044,64 @@ public final class DesignerScreen extends Screen {
             info(tr("editor.imported")+design.name());
         } catch (Exception ex) { dismiss(); info(tr("editor.failed")+ex.getMessage()); }
     }
+    private void drawMaterials(GuiGraphics g, int x, int y, int w) {
+        int quantity;
+        try { quantity = Integer.parseInt(edit.getValue().trim()); }
+        catch (NumberFormatException ignored) { quantity = 0; }
+        if (!ShellCost.validQuantity(quantity)) {
+            text(g,tr("editor.range"),x+10,y+70,w-20,INK);
+            return;
+        }
+        var inventory = minecraft.player.getInventory();
+        var rows = List.copyOf(cost.required(quantity).entrySet());
+        int pages = Math.ceilDiv(rows.size(), 5);
+        text(g,tr("editor.cost"),x+10,y+70,w-140,INK);
+        int max = cost.limit(inventory);
+        button(g,tr("editor.maximum",max),x+w-131,y+65,62,16,
+            max > 0 ? () -> edit.setValue(Integer.toString(max)) : null);
+        button(g,"<",x+w-65,y+65,15,16,costPage > 0 ? () -> costPage-- : null);
+        center(g,(costPage+1)+"/"+pages,x+w-50,y+70,25,INK);
+        button(g,">",x+w-25,y+65,15,16,costPage+1 < pages ? () -> costPage++ : null);
+        for (int i=0; i<5 && costPage*5+i<rows.size(); i++) {
+            var row = rows.get(costPage*5+i);
+            int have = ShellCost.available(inventory,row.getKey());
+            int need = row.getValue();
+            int color = have < need ? 0xff991111 : INK;
+            int top = y + 82 + i * 16;
+            int nameWidth = (w - 119) / 2;
+            if (have < need || i % 2 == 0)
+                g.fill(x+10,top,x+w-10,top+16,have < need ? 0x20aa0000 : 0x10000000);
+            var item = row.getKey();
+            g.renderItem(item.getDefaultInstance(),x+11,top);
+            text(g,item.getDescription().getString(),x+31,top+4,nameWidth,color);
+            var uses = cost.purposes(item);
+            String purpose = uses.stream().map(key -> tr("material."+key) +
+                (uses.size() > 1 && quotedRules.price()==1 ? " ×" + need / uses.size() : ""))
+                .collect(java.util.stream.Collectors.joining(" + "));
+            text(g,purpose,x+35+nameWidth,top+4,nameWidth,0xff384669);
+            text(g,have+" / "+need,x+w-80,top+4,70,color);
+        }
+    }
+
     private void modal(GuiGraphics g,float partial) {
         hits.clear();
         int w=boxWidth(),h=boxHeight(),x=(canvasWidth-w)/2,y=(canvasHeight-h)/2;
         g.fill(0,0,canvasWidth,canvasHeight,0xaf000000);
         panel(g,x,y,w,h,PAPER,false);
         text(g,label,x+10,y+8,w-20,INK);
+        if (dialog==Dialog.RANK) {
+            drawRanks(g,x,y,w,h);
+            return;
+        }
         edit.render(g,mx,my,partial);
         if (dialog==Dialog.CRAFT) {
             for (int i=0;i<QUANTITIES.length;i++) {
                 String amount=Integer.toString(QUANTITIES[i]);
                 button(g,amount,x+10+i*(w-20)/6,y+45,(w-20)/6-2,17,()->edit.setValue(amount));
             }
-            text(g,minecraft.player.isCreative()?tr("editor.creative"):tr("editor.cost",rockets()),x+11,y+71,w-22,INK);
-            text(g,tr("editor.cancel_batch"),x+11,y+86,w-22,INK);
+            if (cost == null) text(g,tr(quotedCreative?"editor.creative":"editor.free"),x+11,y+71,w-22,INK);
+            else drawMaterials(g,x,y,w);
+            text(g,tr("editor.cancel_batch"),x+11,y+h-57,w-22,INK);
         } else if (dialog==Dialog.LIBRARY) {
             if (browsing==Kind.LAYER) {
                 String[] labels={tr("editor.after_layer"),tr("editor.as_child"),tr("editor.replace")};
@@ -888,6 +1161,10 @@ public final class DesignerScreen extends Screen {
 
     private void drawEditor(GuiGraphics g,float partial,long now) {
         hits.clear();
+        if (dialog==Dialog.CRAFT && quoteChanged()) {
+            dismiss();
+            info(tr("editor.rules_changed"));
+        }
         hoverText=null;
         g.fill(0,0,canvasWidth,canvasHeight,0xff19191c);
         header(g);
@@ -921,7 +1198,7 @@ public final class DesignerScreen extends Screen {
     @Override public boolean mouseClicked(double x,double y,int key) {
         x/=uiScale; y/=uiScale;
         mx=(int)x; my=(int)y;
-        if (dialog!=null && edit.mouseClicked(x,y,key)) return true;
+        if (dialog!=null && dialog!=Dialog.RANK && edit.mouseClicked(x,y,key)) return true;
         if (key!=0) return false;
         for (int i=hits.size()-1;i>=0;i--) {
             var hit=hits.get(i);
@@ -939,7 +1216,7 @@ public final class DesignerScreen extends Screen {
     @Override public boolean mouseDragged(double x,double y,int key,double dx,double dy) {
         x/=uiScale; y/=uiScale;
         dx/=uiScale; dy/=uiScale;
-        if (dialog!=null) return edit.mouseDragged(x,y,key,dx,dy);
+        if (dialog!=null) return dialog==Dialog.RANK || edit.mouseDragged(x,y,key,dx,dy);
         if (seeking) seek(x);
         if (orbit) {
             camera.yaw+=dx*.014f;
@@ -954,18 +1231,21 @@ public final class DesignerScreen extends Screen {
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
         x/=uiScale; y/=uiScale;
         int change=dy>0?-1:1;
-        if (dialog!=null) fileScroll=Math.clamp(fileScroll+change,0,Math.max(0,files.size()-6));
+        if (dialog==Dialog.CRAFT && cost!=null)
+            costPage=Math.clamp(costPage+change,0,(cost.required(1).size()-1)/5);
+        else if (dialog!=null) fileScroll=Math.clamp(fileScroll+change,0,Math.max(0,files.size()-6));
         else if (x<=left) treeScroll=Math.clamp(treeScroll+change,0,Math.max(0,session.rows().size()-treeLines()));
         else if (x>=right) propScroll=Math.clamp(propScroll+change,0,maxProp);
         else camera.zoom=Math.clamp(camera.zoom*(float)Math.pow(1.12,dy),.05f,8f);
         return true;
     }
     @Override public boolean charTyped(char c,int modifiers) {
-        return dialog!=null && edit.charTyped(c,modifiers);
+        return dialog!=null && dialog!=Dialog.RANK && edit.charTyped(c,modifiers);
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
         if (dialog!=null) {
             if (key==GLFW.GLFW_KEY_ESCAPE) dismiss();
+            else if (dialog==Dialog.RANK) return true;
             else if (key==GLFW.GLFW_KEY_ENTER || key==GLFW.GLFW_KEY_KP_ENTER) accept();
             else edit.keyPressed(key,scan,modifiers);
             return true;

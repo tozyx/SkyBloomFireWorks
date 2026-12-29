@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.tozyx.skybloom.compat.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["IrisCompositeMixin", "SodiumOptionMixin"],
+  "injectors": {"defaultRequire": 0}
+}

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.tozyx.skybloom.fabric.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GuideKeyMixin"],
+  "injectors": {"defaultRequire": 1}
+}

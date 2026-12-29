@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "skybloom:shell_casing"
+    },
+    {
+      "item": "skybloom:fuse"
+    },
+    {
+      "item": "minecraft:gunpowder"
+    },
+    {
+      "tag": "c:nuggets/copper"
+    }
+  ],
+  "result": {
+    "id": "skybloom:custom_shell",
+    "count": 4,
+    "components": {
+      "minecraft:custom_data": {
+        "design": "{\"version\":1,\"name\":\"Green Cross\",\"layers\":[{\"shape\":\"cross\",\"count\":96,\"colors\":[\"#45EA58\",\"#90FF93\"],\"speed\":1.5,\"life\":48,\"trail\":7}]}"
+      },
+      "minecraft:item_name": "{\"translate\": \"item.skybloom.green_cross\"}",
+      "minecraft:dyed_color": {
+        "rgb": 4581976,
+        "show_in_tooltip": false
+      }
+    }
+  }
+}

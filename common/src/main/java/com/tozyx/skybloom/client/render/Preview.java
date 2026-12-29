@@ -1,5 +1,8 @@
 package com.tozyx.skybloom.client.render;
 
+import com.tozyx.skybloom.compat.iris.PhotonEnvironment;
+import com.tozyx.skybloom.compat.iris.ShaderPack;
+
 import com.mojang.logging.LogUtils;
 import com.tozyx.skybloom.client.BundledFireworks;
 import com.tozyx.skybloom.client.config.EnvironmentConfig;
@@ -134,7 +137,15 @@ public final class Preview implements AsyncPacking.Source {
         }
     }
 
-    static int reflection() { return settings.reflection(adaptive.level()); }
+    public static boolean selectReflections(SparkRenderer renderer, Matrix4f model, Matrix4f projection, int height) {
+        int visible = renderer.mirror.select(model, projection, height);
+        metrics.mirror(renderer.mirror.total, visible);
+        return visible > 0;
+    }
+
+    public static void mirrorPass(boolean finished) { metrics.stamp(FrameLog.MIRROR + (finished ? 1 : 0)); }
+    public static void environmentPass(boolean finished) { metrics.stamp(FrameLog.ENVIRONMENT + (finished ? 1 : 0)); }
+    public static int reflection() { return settings.reflection(adaptive.level()); }
 
     public static void beginFrame() {
         terrain.reset();

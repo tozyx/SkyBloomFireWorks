@@ -1,0 +1,31 @@
+{
+  "parent": "skybloom:progression/root",
+  "display": {
+    "icon": {
+      "id": "skybloom:shell_casing"
+    },
+    "title": {
+      "translate": "rank.skybloom.1"
+    },
+    "description": {
+      "translate": "rank.skybloom.1.effects",
+      "extra": [
+        {
+          "text": "\n"
+        },
+        {
+          "translate": "rank.skybloom.milestone",
+          "color": "gray"
+        }
+      ]
+    },
+    "frame": "goal",
+    "announce_to_chat": false,
+    "show_toast": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

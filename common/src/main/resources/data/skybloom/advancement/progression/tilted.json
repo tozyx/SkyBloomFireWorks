@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "skybloom:adjustable_launch_tube"
+    },
+    "title": {
+      "translate": "advancement.skybloom.tilted"
+    },
+    "description": {
+      "translate": "advancement.skybloom.tilted.desc",
+      "extra": [
+        {
+          "text": "\n"
+        },
+        {
+          "translate": "rank.skybloom.eligible",
+          "color": "aqua"
+        }
+      ]
+    },
+    "announce_to_chat": false,
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "skybloom:progression/manual"
+}

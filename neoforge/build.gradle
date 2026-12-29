@@ -7,6 +7,7 @@ architectury {
     neoForge()
 }
 
+apply from: rootProject.file('gradle/scripts/viewers.gradle')
 apply from: rootProject.file('gradle/scripts/platform.gradle')
 
 repositories {

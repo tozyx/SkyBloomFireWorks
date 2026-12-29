@@ -2,6 +2,7 @@
   "required": true,
   "package": "com.tozyx.skybloom.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["GameRendererMixin", "GuiMixin", "LevelRendererMixin", "IrisCompositeMixin", "SodiumOptionMixin"],
+  "mixins": ["CampfireBlockMixin", "PlayerAdvancementsMixin"],
+  "client": ["ContainerScreenAccessor", "CampfireSteamMixin", "GameRendererMixin", "GuiMixin", "LevelRendererMixin"],
   "injectors": {"defaultRequire": 1}
 }

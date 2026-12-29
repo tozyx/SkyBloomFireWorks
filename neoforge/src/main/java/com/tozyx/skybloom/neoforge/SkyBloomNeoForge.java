@@ -1,6 +1,14 @@
 package com.tozyx.skybloom.neoforge;
 
+import com.tozyx.skybloom.crafting.TableMenu;
+import com.tozyx.skybloom.crafting.FireworkTable;
+import com.tozyx.skybloom.gameplay.GameplayCommands;
+import com.tozyx.skybloom.gameplay.GameplayConfig;
+import com.tozyx.skybloom.gameplay.GameplayView;
+import com.tozyx.skybloom.gameplay.Progress;
 import com.tozyx.skybloom.item.CustomShell;
+import com.tozyx.skybloom.item.GuideBook;
+import com.tozyx.skybloom.item.SaltItem;
 
 import com.tozyx.skybloom.item.BloomItem;
 import com.tozyx.skybloom.launch.*;
@@ -26,11 +34,21 @@ public final class SkyBloomNeoForge {
 
     public SkyBloomNeoForge(IEventBus bus) {
         SkyBloom.init();
+        var events = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        events.addListener((net.neoforged.neoforge.event.server.ServerStartingEvent event) ->
+            GameplayConfig.start(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get()));
+        events.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
+            GameplayCommands.register(event.getDispatcher()));
+        GameplayView.send = (player,view) -> PacketDistributor.sendToPlayer(player,view);
+        events.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
+            if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) Progress.login(player);
+        });
         var menus=DeferredRegister.create(Registries.MENU,SkyBloom.ID);
         LauncherMenu.tube=menus.register("launch_tube",()->new MenuType<LauncherMenu>(
             (id,inv)->new LauncherMenu(id,inv,null,1),FeatureFlags.VANILLA_SET));
         LauncherMenu.box=menus.register("firework_box",()->new MenuType<LauncherMenu>(
             (id,inv)->new LauncherMenu(id,inv,null,9),FeatureFlags.VANILLA_SET));
+        TableMenu.type=menus.register("firework_table",()->new MenuType<TableMenu>(TableMenu::new,FeatureFlags.VANILLA_SET));
         menus.register(bus);
         var items = DeferredRegister.createItems(SkyBloom.ID);
         for (String id : BloomItem.TYPES) items.register(id, () -> new BloomItem(id));
@@ -38,11 +56,18 @@ public final class SkyBloomNeoForge {
         var tube = blocks.register("launch_tube",()->new LauncherBlock(false));
         var adjustable = blocks.register("adjustable_launch_tube", LauncherBlock::adjustableTube);
         var box = blocks.register("firework_box",()->new LauncherBlock(true));
+        var table = blocks.register("firework_table",()->new FireworkTable());
+        items.register("firework_table",()->new BlockItem(table.get(),new Item.Properties()));
+        items.register("shell_casing",()->new Item(new Item.Properties()));
+        items.register("salt", SaltItem::new);
+        items.register("copper_nugget",()->new Item(new Item.Properties()));
+        items.register("fuse",()->new Item(new Item.Properties()));
         blocks.register(bus);
         var entities = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,SkyBloom.ID);
         LauncherEntity.type = entities.register("launcher",()->BlockEntityType.Builder.of(
             LauncherEntity::new,tube.get(),adjustable.get(),box.get()).build(null));
         entities.register(bus);
+        items.register("guide_book",GuideBook::new);
         items.register("custom_shell", CustomShell::new);
         items.register("launch_tube",()->new BlockItem(tube.get(),new Item.Properties()));
         items.register("adjustable_launch_tube",()->new BlockItem(adjustable.get(),new Item.Properties()));
@@ -53,12 +78,15 @@ public final class SkyBloomNeoForge {
             .title(Component.translatable("itemGroup.skybloom.main"))
             .icon(Items.FIREWORK_ROCKET::getDefaultInstance)
             .displayItems((params, output) -> items.getEntries().stream()
-                .filter(entry->java.util.Set.of("designer","launch_tube","adjustable_launch_tube","firework_box").contains(entry.getId().getPath()))
+                .filter(entry->java.util.Set.of("guide_book","firework_table","shell_casing","fuse","copper_nugget","salt","designer","launch_tube","adjustable_launch_tube","firework_box").contains(entry.getId().getPath()))
                 .forEach(entry -> output.accept(entry.get())))
             .build());
         tabs.register(bus);
         bus.addListener((RegisterPayloadHandlersEvent event) ->
-            event.registrar("5").playToServer(CustomShell.Craft.TYPE,CustomShell.Craft.CODEC,
+            event.registrar("8")
+            .playToClient(GameplayView.TYPE,GameplayView.CODEC,
+                (view,context) -> context.enqueueWork(() -> { GameplayView.client=view; }))
+            .playToServer(CustomShell.Craft.TYPE,CustomShell.Craft.CODEC,
                 (request,context)->context.enqueueWork(()->request.apply((net.minecraft.server.level.ServerPlayer)context.player())))
             .playToClient(BloomItem.Launch.TYPE, BloomItem.Launch.CODEC,
                 (launch, context) -> context.enqueueWork(() -> receive.accept(launch))));

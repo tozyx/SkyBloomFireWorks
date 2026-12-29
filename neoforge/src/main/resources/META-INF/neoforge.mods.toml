@@ -5,6 +5,9 @@ license="All Rights Reserved"
 [[mixins]]
 config="skybloom.mixins.json"
 
+[[mixins]]
+config="skybloom.compat.mixins.json"
+
 [[mods]]
 modId="skybloom"
 version="${version}"

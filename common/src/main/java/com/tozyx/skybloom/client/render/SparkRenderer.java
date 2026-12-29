@@ -23,7 +23,9 @@ public final class SparkRenderer implements AutoCloseable {
 
     void invalidate() { if (pipeline!=null) pipeline.invalidate(); }
 
-    Matrix4f reflectedModel(Matrix4f model) {
+    public boolean hasReflections() { return mirror.total > 0; }
+
+    public Matrix4f reflectedModel(Matrix4f model) {
         return pipeline==null ? model : pipeline.correct(model);
     }
     ParticleWorkers workers;
@@ -41,7 +43,7 @@ public final class SparkRenderer implements AutoCloseable {
     String uploadMode() { return stream.mode; }
     int drawRanges() { return frame.ranges; }
 
-    static int compile(int type, String file) {
+    public static int compile(int type, String file) {
         String source;
         try (var stream = SparkRenderer.class.getResourceAsStream("/assets/skybloom/shaders/" + file)) {
             if (stream == null) throw new IllegalStateException("Missing " + file);
@@ -111,7 +113,7 @@ public final class SparkRenderer implements AutoCloseable {
     }
 
     // Reuse the current frame's spark instances. Smoke does not emit reflected light.
-    void reflect(Matrix4f model, Matrix4f proj) {
+    public void reflect(Matrix4f model, Matrix4f proj) {
         if (mirror.visible == 0) return;
         int oldVao=glGetInteger(GL_VERTEX_ARRAY_BINDING);
         int oldBuffer=glGetInteger(GL_ARRAY_BUFFER_BINDING);

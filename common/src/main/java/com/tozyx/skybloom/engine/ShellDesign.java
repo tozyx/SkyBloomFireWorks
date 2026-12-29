@@ -7,7 +7,18 @@ import java.util.Set;
 
 /** Versioned editor model. All lengths use blocks and all times use game ticks. */
 public record ShellDesign(int version, String name, int seed, List<Layer> layers, Flash flash,
-                          Launch launch, Smoke launchSmoke, Smoke burstSmoke) {
+                          Launch launch, Smoke launchSmoke, Smoke burstSmoke, Casing casing) {
+    public enum Casing {
+        kraft(0), white(1), black(2), vermilion(3), rope(4), cylinder(5);
+
+        public final int model;
+        Casing(int model) { this.model = model; }
+    }
+
+    public ShellDesign withCasing(Casing style) {
+        return new ShellDesign(version,name,seed,layers,flash,launch,launchSmoke,burstSmoke,style);
+    }
+
     public enum Path { straight, spiral, doubleHelix, sway }
     public record Launch(float height, float speed, String trailColor, float trailBrightness,
                          Path path,float radius,float turns) {
@@ -110,6 +121,7 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
             throw new IllegalArgumentException("Expected version 1 and name (1..80 characters)");
         if (launch==null || launchSmoke==null || burstSmoke==null)
             throw new IllegalArgumentException("Missing launch or smoke");
+        if (casing == null) throw new IllegalArgumentException("Missing casing");
         if (flash == null) throw new IllegalArgumentException("Missing flash");
         check(layers, 1, 1, new long[2]);
     }
@@ -265,7 +277,7 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
 
     public static ShellDesign parse(String json) {
         var o = JsonParser.parseString(json).getAsJsonObject();
-        fields(o,"version","name","seed","layers","flash","launch","launchSmoke","burstSmoke");
+        fields(o,"version","name","seed","layers","flash","launch","launchSmoke","burstSmoke","casing");
         Flash flash = Flash.DEFAULT;
         if (o.has("flash")) {
             if (!o.get("flash").isJsonObject()) throw new IllegalArgumentException("Expected flash object");
@@ -276,6 +288,7 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
         }
         return new ShellDesign(integer(o,"version",0), text(o.get("name"),"name"),
             integer(o,"seed",42), readLayers(array(o,"layers"),1), flash, readLaunch(o),
-            readSmoke(o,"launchSmoke",Smoke.LIFT), readSmoke(o,"burstSmoke",Smoke.BURST));
+            readSmoke(o,"launchSmoke",Smoke.LIFT), readSmoke(o,"burstSmoke",Smoke.BURST),
+            o.has("casing") ? Casing.valueOf(text(o.get("casing"),"casing")) : Casing.kraft);
     }
 }

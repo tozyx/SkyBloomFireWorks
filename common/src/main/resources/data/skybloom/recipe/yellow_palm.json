@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "skybloom:shell_casing"
+    },
+    {
+      "item": "skybloom:fuse"
+    },
+    {
+      "item": "minecraft:gunpowder"
+    },
+    {
+      "tag": "skybloom:flame_materials/salt"
+    }
+  ],
+  "result": {
+    "id": "skybloom:custom_shell",
+    "count": 4,
+    "components": {
+      "minecraft:custom_data": {
+        "design": "{\"version\":1,\"name\":\"Yellow Palm\",\"layers\":[{\"shape\":\"palm\",\"count\":72,\"colors\":[\"#FED83D\",\"#FFC03C\"],\"speed\":1.5,\"life\":48,\"trail\":7}]}"
+      },
+      "minecraft:item_name": "{\"translate\": \"item.skybloom.yellow_palm\"}",
+      "minecraft:dyed_color": {
+        "rgb": 16701501,
+        "show_in_tooltip": false
+      }
+    }
+  }
+}
