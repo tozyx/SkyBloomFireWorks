@@ -32,7 +32,7 @@ public final class LayeredBurst implements Effect {
             groups.add(g);
             reserved += layer.instances();
             if (!layer.hidden()) capacity += layer.instances();
-            duration = Math.max(duration, g.start + layer.life() + layer.trail());
+            duration = Math.max(duration, g.start + layer.life() + layer.tailDuration());
             var child = layer.child();
             if (child == null) continue;
             int t = child.at();
@@ -50,11 +50,13 @@ public final class LayeredBurst implements Effect {
     private final class Group {
         final ShellDesign.Layer layer;
         final Willow willow;
+        final SparkAccents accents;
+        final float[] lives;
         final int[] phases;
         final int[] colorTable;
         final int start;
         final float x,y,z;
-        final float[] travel, drop, vx, vy, vz, tailEnergy;
+        final float[] travel, drop, vx, vy, vz, tailEnergy, tailWidth;
         final Palette palette;
         final int[] tailColors, tailTicks;
         final float[] rotationX,rotationY;
@@ -75,6 +77,7 @@ public final class LayeredBurst implements Effect {
             travel = new float[l.life()+1];
             drop = new float[travel.length];
             tailEnergy = new float[l.trail()];
+            tailWidth = new float[l.trail()];
             float step = 1, gravityStep = 0;
             for (int t = 1; t < travel.length; t++) {
                 travel[t] = travel[t-1] + step;
@@ -94,11 +97,14 @@ public final class LayeredBurst implements Effect {
             int n = l.count();
             vx = new float[n]; vy = new float[n]; vz = new float[n];
             boolean hanging=!l.hidden() && l.star()==ShellDesign.Star.willow;
-            float[] lives=hanging?new float[n]:null, widths=hanging?new float[n]:null;
+            var fx=l.effects();
+            lives=hanging || (l.shape()==ShellDesign.Shape.nebula && fx.lifeScatter()>0)?new float[n]:null;
+            float[] widths=hanging?new float[n]:null;
             long groupSeed=launchSeed+groups.size()*0x9E3779B97F4A7C15L;
+            accents=fx.grains() || fx.shedding() || fx.flicker()!=ShellDesign.Flicker.off?new SparkAccents(l,groupSeed):null;
             var branches=l.shape()==ShellDesign.Shape.canopy?new Random(groupSeed):null;
             phases=l.star()==ShellDesign.Star.bees || l.star()==ShellDesign.Star.crackle?new int[n]:null;
-            colorTable=l.star()==ShellDesign.Star.colorShift?new int[l.life()+1]:null;
+            colorTable=l.star()==ShellDesign.Star.colorShift && l.curves().gradient()==null?new int[l.life()+1]:null;
             if (colorTable!=null) for (int k=0;k<colorTable.length;k++) {
                 float stage=(float)k/l.life()*l.colors().size();
                 int stop=(int)stage;
@@ -139,6 +145,20 @@ public final class LayeredBurst implements Effect {
                             widths[i]=branch.width()*(l.size()/.2f);
                         }
                     }
+                    case nebula -> {
+                        // Stratified directions with independent radial and lifetime distributions.
+                        int key=(int)(groupSeed^(groupSeed>>>32))+i*0x9e3779b9;
+                        b=1-(2.0*i+1)/n;
+                        double r=Math.sqrt(1-b*b),phi=i*2.39996323+spherePhase;
+                        a=r*Math.cos(phi)+fx.noise()*(2*SparkAccents.unit(key^13)-1);
+                        b+=fx.noise()*(2*SparkAccents.unit(key^29)-1);
+                        c=r*Math.sin(phi)+fx.noise()*(2*SparkAccents.unit(key^53)-1);
+                        double radius=fx.hollow()+(1-fx.hollow())*Math.pow(SparkAccents.unit(key^83),1.0/fx.density());
+                        double scale=radius/Math.sqrt(a*a+b*b+c*c);
+                        a*=scale; b*=scale; c*=scale;
+                        if (lives!=null) lives[i]=Math.max(l.child()==null?2:l.child().at(),
+                            Math.round(l.life()*(1-fx.lifeScatter()*SparkAccents.unit(key^137))));
+                    }
                     case sphere -> {
                         b = 1 - (2.0 * i + 1) / n;
                         double r = Math.sqrt(1 - b*b);
@@ -169,7 +189,7 @@ public final class LayeredBurst implements Effect {
                 vz[i] = (float)((side*sinYaw + forward*cosYaw) * speed);
             }
             willow=hanging ? new Willow(palette,l,vx,vy,vz,lives,widths,x,y,z,
-                rotationX==null?null:this::rotateAt) : null;
+                rotationX==null?null:this::rotateAt,accents) : null;
         }
 
         private void rotateAt(int time,int base,float[] px,float[] py,float[] pz) {
@@ -191,18 +211,67 @@ public final class LayeredBurst implements Effect {
             return rotationX==null?vy[i]:(float)((vx[i]*cos+vz[i]*sin)*rotationY[t]+vy[i]*rotationX[t]);
         }
 
+        // Reconstruct only releases that are still visible. A star owns one tick
+        // residue, so even at full detail it never exceeds ceil(shedLife/interval).
+        private void shed(float t,Sink sink) {
+            var fx=accents.fx;
+            int detail=sink.detail().embers();
+            if (detail==0 || layer.glowIntensity()==0) return;
+            int interval=fx.interval(), life=layer.life();
+            int last=Math.min((int)t,life-1);
+            boolean bee=layer.star()==ShellDesign.Star.bees;
+            for (int j=Math.max(0,(int)t-fx.shedLife()+1);j<=last;j++) {
+                float age=t-j, remain=1-age/fx.shedLife();
+                float power=remain*remain*layer.glowIntensity()*fx.shedLight()
+                    *ShellDesign.Curves.sample(layer.curves().glow(),(float)j/life)
+                    *ShellDesign.Curves.sample(layer.curves().gradient(),(float)j/life);
+                if (power<=0) continue;
+                int rgb=colorTable==null?palette.at((float)j/life,layer.curves().gradient()):colorTable[j];
+                float scale=layer.size()*fx.shedSize()*(.4f+.6f*remain);
+                for (int i=Math.floorMod(j+accents.seed%interval,interval);i<vx.length;i+=interval) {
+                    if (lives!=null && j>=lives[i]) continue;
+                    int key=accents.seed+i*0x9e3779b9+j*0x632be5ab;
+                    if (detail<100 && SparkAccents.unit(key)*100>=detail) continue;
+                    float ax=dx(i,j)*travel[j], ay=dy(i,j)*travel[j]-drop[j], az=dz(i,j)*travel[j];
+                    float bx=dx(i,j+1)*travel[j+1], by=dy(i,j+1)*travel[j+1]-drop[j+1], bz=dz(i,j+1)*travel[j+1];
+                    if (bee) {
+                        ax+=layer.beeRange()*StarMotion.bee(phases[i],j,0,0);
+                        ay+=layer.beeRange()*StarMotion.bee(phases[i],j,0,1);
+                        az+=layer.beeRange()*StarMotion.bee(phases[i],j,0,2);
+                        bx+=layer.beeRange()*StarMotion.bee(phases[i],j+1,0,0);
+                        by+=layer.beeRange()*StarMotion.bee(phases[i],j+1,0,1);
+                        bz+=layer.beeRange()*StarMotion.bee(phases[i],j+1,0,2);
+                    }
+                    float carry=fx.inherit()*age, drift=fx.scatter()*age;
+                    sink.point(x+ax+(bx-ax)*carry+(2*SparkAccents.unit(key^41)-1)*drift,
+                        y+ay+(by-ay)*carry+(2*SparkAccents.unit(key^73)-1)*drift-.5f*fx.fall()*age*age,
+                        z+az+(bz-az)*carry+(2*SparkAccents.unit(key^117)-1)*drift,
+                        scale*(.7f+.6f*SparkAccents.unit(key^307)),rgb,power);
+                }
+            }
+        }
+
         void emit(float time, Sink sink) {
             float t = time - start;
             int life = layer.life(), trail = layer.trail();
-            if (layer.hidden() || t < 0 || t >= life + trail) return;
+            if (layer.hidden() || t<0 || t>=life+layer.tailDuration()) return;
+            if (accents!=null && accents.fx.shedding()) shed(t,sink);
+            if (t>=life+trail) return;
             if (willow!=null) { willow.sampleAt(t,sink); return; }
             int tick = Math.min((int)t, life - 1);
             float f = Math.min(t - tick, 1);
             float dist = travel[tick] + (travel[tick+1]-travel[tick])*f;
             float fall = drop[tick] + (drop[tick+1]-drop[tick])*f;
             int step = sink.detail().trailStep();
-            int head = colorTable==null?palette.at(t/life):colorTable[tick];
-            float brightness = layer.glowIntensity() * Math.min(1, (life-t)/6);
+            var curves=layer.curves();
+            float burn=t/life;
+            int head = colorTable==null?palette.at(burn,curves.gradient()):colorTable[tick];
+            float size=layer.size()*ShellDesign.Curves.sample(curves.size(),burn);
+            boolean legacyPulse=layer.star()==ShellDesign.Star.twinkle && layer.effects().flicker()==ShellDesign.Flicker.off;
+            float twinkle=legacyPulse?ShellDesign.Curves.sample(curves.twinkle(),burn):1;
+            boolean grains=accents!=null && accents.fx.grains() && sink.detail().embers()>0;
+            float brightness = layer.glowIntensity() * Math.min(1, (life-t)/6)
+                * ShellDesign.Curves.sample(curves.glow(),burn)*ShellDesign.Curves.sample(curves.gradient(),burn);
             // All stars in this group have the same age. Evaluate the curve once per segment.
             int end = layer.trailBrightness() == 0 ? tick : Math.max(-1, (int)Math.floor(t-trail));
             int samples = 0;
@@ -211,10 +280,14 @@ public final class LayeredBurst implements Effect {
                 tailTicks[samples++] = j;
                 float u = Math.max(0, 1 - (t-j)/trail);
                 float decay = layer.afterglowDecay() == 1 ? u : (float)Math.pow(u, layer.afterglowDecay());
-                tailColors[tick-j] = colorTable==null?palette.at((float)j/life):colorTable[j];
-                tailEnergy[tick-j] = decay * .74f * Math.min(1,(life-j)/6f) * layer.trailBrightness();
+                tailColors[tick-j] = colorTable==null?palette.at((float)j/life,curves.gradient()):colorTable[j];
+                tailWidth[tick-j]=layer.size()*.49f*u*ShellDesign.Curves.sample(curves.width(),1-u);
+                tailEnergy[tick-j] = decay * .74f * Math.min(1,(life-j)/6f) * layer.trailBrightness()
+                    * ShellDesign.Curves.sample(curves.trail(),1-u)*ShellDesign.Curves.sample(curves.gradient(),(float)j/life);
             }
             for (int i = 0; i < vx.length; i++) {
+                int endLife=lives==null?life:(int)lives[i];
+                if (t>=endLife+trail) continue;
                 float px = x + vx[i]*dist, py = y + vy[i]*dist - fall, pz = z + vz[i]*dist;
                 if (rotationX!=null) {
                     px=x+dist*(dx(i,tick)*(1-f)+dx(i,tick+1)*f);
@@ -226,25 +299,49 @@ public final class LayeredBurst implements Effect {
                     py+=layer.beeRange()*StarMotion.bee(phases[i],tick,f,1);
                     pz+=layer.beeRange()*StarMotion.bee(phases[i],tick,f,2);
                 }
-                if (layer.star()==ShellDesign.Star.crackle && t<life)
-                    StarMotion.crackle(sink,phases[i],t,life,px,py,pz,layer.size(),head,brightness,layer.crackleRange());
-                float pulse=1;
-                if (layer.star()==ShellDesign.Star.twinkle) {
-                    double wave=.5+.5*Math.sin(t*.82*layer.twinkleRate()+i*2.4);
-                    pulse=(float)(.12+.88*wave*wave*wave);
+                if (endLife<life && t>=endLife) {
+                    px=x+vx[i]*travel[endLife];
+                    py=y+vy[i]*travel[endLife]-drop[endLife];
+                    pz=z+vz[i]*travel[endLife];
+                    if (layer.star()==ShellDesign.Star.bees) {
+                        px+=layer.beeRange()*StarMotion.bee(phases[i],endLife,0,0);
+                        py+=layer.beeRange()*StarMotion.bee(phases[i],endLife,0,1);
+                        pz+=layer.beeRange()*StarMotion.bee(phases[i],endLife,0,2);
+                    }
                 }
-                if (t < life && brightness > 0) sink.point(px,py,pz,layer.size(),head,brightness*pulse);
+                float pulse=1;
+                if (legacyPulse) {
+                    double wave=.5+.5*Math.sin(t*.82*layer.twinkleRate()+i*2.4);
+                    pulse=Math.max(0,1+twinkle*((float)(.12+.88*wave*wave*wave)-1));
+                }
+                float headPower=brightness*pulse;
+                if (endLife<life) headPower*=Math.clamp((endLife-t)/5,0f,1f);
+                if (accents!=null) {
+                    float mod=accents.pulse(i,t,endLife);
+                    if (accents.head) headPower*=mod;
+                    if (accents.tail) pulse*=mod;
+                }
+                if (t<endLife && size>0 && headPower>0) {
+                    if (layer.star()==ShellDesign.Star.crackle)
+                        StarMotion.crackle(sink,phases[i],t,endLife,px,py,pz,size,head,headPower,layer.crackleRange());
+                    sink.point(px,py,pz,size,head,headPower);
+                }
                 for (int sample = 0; sample < samples; sample++) {
                     int j = tailTicks[sample];
+                    if (j>=endLife) continue;
                     float qx = x + dx(i,j)*travel[j], qy = y + dy(i,j)*travel[j]-drop[j], qz = z + dz(i,j)*travel[j];
                     if (layer.star()==ShellDesign.Star.bees) {
                         qx+=layer.beeRange()*StarMotion.bee(phases[i],j,0,0);
                         qy+=layer.beeRange()*StarMotion.bee(phases[i],j,0,1);
                         qz+=layer.beeRange()*StarMotion.bee(phases[i],j,0,2);
                     }
-                    float fade = 1 - (t-j)/trail;
-                    if (j < t) sink.draw(px,py,pz,qx,qy,qz,layer.size()*.49f*fade,
-                        tailColors[tick-j], tailEnergy[tick-j]*pulse);
+                    if (j<t && tailWidth[tick-j]>0 && tailEnergy[tick-j]>0 && pulse>0) {
+                        int color=tailColors[tick-j];
+                        float energy=tailEnergy[tick-j]*pulse;
+                        sink.draw(px,py,pz,qx,qy,qz,tailWidth[tick-j],color,energy);
+                        if (grains)
+                            accents.grain(sink,i,j,px,py,pz,qx,qy,qz,tailWidth[tick-j]*2,color,energy);
+                    }
                     px = qx; py = qy; pz = qz;
                 }
             }
@@ -258,12 +355,19 @@ public final class LayeredBurst implements Effect {
         for (Group g : groups) {
             var l=g.layer;
             int t=time-g.start;
-            if (l.hidden() || t<0 || t>=l.life()+l.trail()) continue;
+            if (l.hidden() || t<0 || t>=l.life()+l.tailDuration()) continue;
+            var fx=l.effects();
+            if (fx.shedding()) {
+                int releases=Math.min(t+1,l.life())-Math.max(0,t+1-fx.shedLife());
+                if (releases>0) total+=(int)((long)l.count()*releases*detail.embers()/(100*fx.interval()));
+            }
+            if (t>=l.life()+l.trail()) continue;
             int live=t<l.life() ? 1 : 0;
             int segments=l.trailBrightness()==0 ? 0 : Math.min(t+1,l.trail())-Math.max(0,t-l.life()+1);
             segments=Math.ceilDiv(segments,detail.trailStep());
             int n=l.count();
             total+=n*(live+segments);
+            if (fx.grains()) total+=n*segments*detail.embers()/100;
             if (g.willow!=null) total+=(int)(n*segments*(.0075*l.embers())*detail.embers()/100);
             if (l.star()==ShellDesign.Star.crackle) total+=live*n*4;
         }

@@ -8,6 +8,8 @@ import com.tozyx.skybloom.gameplay.GameplayView;
 import com.tozyx.skybloom.gameplay.Progress;
 import com.tozyx.skybloom.item.CustomShell;
 import com.tozyx.skybloom.item.GuideBook;
+import com.tozyx.skybloom.item.SparklerItem;
+import com.tozyx.skybloom.launch.FirecrackerBlock;
 import com.tozyx.skybloom.item.SaltItem;
 
 import com.tozyx.skybloom.item.BloomItem;
@@ -47,7 +49,7 @@ public final class SkyBloomNeoForge {
         LauncherMenu.tube=menus.register("launch_tube",()->new MenuType<LauncherMenu>(
             (id,inv)->new LauncherMenu(id,inv,null,1),FeatureFlags.VANILLA_SET));
         LauncherMenu.box=menus.register("firework_box",()->new MenuType<LauncherMenu>(
-            (id,inv)->new LauncherMenu(id,inv,null,9),FeatureFlags.VANILLA_SET));
+            (id,inv)->new LauncherMenu(id,inv,null,LauncherMenu.BOX_SLOTS),FeatureFlags.VANILLA_SET));
         TableMenu.type=menus.register("firework_table",()->new MenuType<TableMenu>(TableMenu::new,FeatureFlags.VANILLA_SET));
         menus.register(bus);
         var items = DeferredRegister.createItems(SkyBloom.ID);
@@ -62,6 +64,9 @@ public final class SkyBloomNeoForge {
         items.register("salt", SaltItem::new);
         items.register("copper_nugget",()->new Item(new Item.Properties()));
         items.register("fuse",()->new Item(new Item.Properties()));
+        var cracker=blocks.register("firecracker",FirecrackerBlock::new);
+        items.register("firecracker",()->new BlockItem(cracker.get(),new Item.Properties()));
+        items.register("sparkler",SparklerItem::new);
         blocks.register(bus);
         var entities = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,SkyBloom.ID);
         LauncherEntity.type = entities.register("launcher",()->BlockEntityType.Builder.of(
@@ -78,7 +83,7 @@ public final class SkyBloomNeoForge {
             .title(Component.translatable("itemGroup.skybloom.main"))
             .icon(Items.FIREWORK_ROCKET::getDefaultInstance)
             .displayItems((params, output) -> items.getEntries().stream()
-                .filter(entry->java.util.Set.of("guide_book","firework_table","shell_casing","fuse","copper_nugget","salt","designer","launch_tube","adjustable_launch_tube","firework_box").contains(entry.getId().getPath()))
+                .filter(entry->java.util.Set.of("guide_book","firework_table","shell_casing","fuse","copper_nugget","salt","designer","firecracker","sparkler","launch_tube","adjustable_launch_tube","firework_box").contains(entry.getId().getPath()))
                 .forEach(entry -> output.accept(entry.get())))
             .build());
         tabs.register(bus);

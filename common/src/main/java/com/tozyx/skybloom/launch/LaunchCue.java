@@ -11,14 +11,17 @@ public record LaunchCue(int delayTicks, Vec3 offset, float yaw, int tilt, String
     }
 
     public static LaunchCue slot(boolean box,int index,float yaw,int tilt,String design) {
-        return slot(box,index,yaw,tilt,design,index*8);
+        return slot(box,index,yaw,tilt,design,index*FiringOrder.DEFAULT_INTERVAL);
     }
 
     public static LaunchCue slot(boolean box,int index,float yaw,int tilt,String design,int delayTicks) {
-        if (index<0 || index>=(box?9:1)) throw new IllegalArgumentException();
-        Vec3 offset = box ? new Vec3((index%3-1)*.28,0,(index/3-1)*.28) : Vec3.ZERO;
+        if (index<0 || index>=(box?FiringOrder.SLOTS:1)) throw new IllegalArgumentException();
+        Vec3 offset = box ? new Vec3(hole(index%FiringOrder.SIDE),0,hole(index/FiringOrder.SIDE)) : Vec3.ZERO;
         return new LaunchCue(delayTicks,offset,yaw,tilt,design);
     }
+
+    // Central four holes on each axis of the 8 x 8 texture.
+    public static double hole(int cell) { return (cell-(FiringOrder.SIDE-1)*.5)/8; }
 
     public void fire(ServerLevel level,Vec3 origin) {
         BloomItem.broadcast.accept(level,new BloomItem.Launch("custom",origin.add(offset),yaw,

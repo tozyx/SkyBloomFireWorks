@@ -5,6 +5,8 @@ import com.tozyx.skybloom.client.config.ClientDiagnostics;
 import com.tozyx.skybloom.client.editor.DesignLibrary;
 import com.tozyx.skybloom.client.editor.DesignerScreen;
 import com.tozyx.skybloom.client.launch.LauncherScreen;
+import com.tozyx.skybloom.client.launch.BoxCaps;
+import com.tozyx.skybloom.launch.LauncherEntity;
 import com.tozyx.skybloom.client.render.Preview;
 import com.tozyx.skybloom.item.BloomItem;
 import com.tozyx.skybloom.crafting.TableMenu;
@@ -24,6 +26,11 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 public final class SkyBloomFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin.register(
+            context->context.addModels(BoxCaps.EMPTY,BoxCaps.LOADED));
+        net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry.register(LauncherEntity.type.get(),
+            context->new BoxCaps(context,id->((net.fabricmc.fabric.api.client.model.loading.v1.FabricBakedModelManager)
+                net.minecraft.client.Minecraft.getInstance().getModelManager()).getModel(id)));
         ClientDiagnostics.initialize(net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment());
         ColorProviderRegistry.ITEM.register(CustomShell::tint,BuiltInRegistries.ITEM.get(CustomShell.ID));
         CustomShell.send = net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking::send;

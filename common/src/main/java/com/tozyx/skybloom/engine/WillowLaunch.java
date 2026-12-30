@@ -12,6 +12,12 @@ public final class WillowLaunch implements Effect {
     private final ShellDesign.Launch launch;
     private final int flight, trailColor, tailEnd;
     private int age;
+    private Muzzle muzzle;
+
+    /** Configure before admission so the batch and its async replay reserve identical budgets. */
+    public void enableMuzzle(long seed) {
+        muzzle=new Muzzle(seed,-travelX(),-height(),-travelZ(),slopeX,slopeZ);
+    }
     private float slopeX, slopeZ;
 
     public void aim(float yaw,int tilt) {
@@ -59,30 +65,32 @@ public final class WillowLaunch implements Effect {
     public float height() { return launch.height(); }
     public int forecast(int ahead, Effect.Detail detail) {
         int t=age+ahead-flight;
-        if (t<0) return launch.strands()*(2+(TAIL+1)*5);
+        if (t<0) return launch.strands()*(2+(TAIL+1)*5)
+            +(muzzle!=null && age+ahead<12?Muzzle.POINTS:0);
         if (payload instanceof LayeredBurst layers) return layers.forecast(t,detail);
         if (payload instanceof Willow willow) return willow.forecast(t,detail);
         return payload.alive() ? payload.capacity() : 0;
     }
 
     public int flight() { return flight; }
-    public int tailEnd() { return tailEnd; }
+    public int tailEnd() { return muzzle==null?tailEnd:Math.max(tailEnd,Muzzle.DURATION); }
     public float flash(float partial) {
         return age<flight?0:light.energy(age-flight+Math.clamp(partial,0f,1f));
     }
 
-    @Override public int smokeCapacity() { return smoke.capacity(); }
+    @Override public int smokeCapacity() { return smoke.capacity()+(muzzle==null?0:Muzzle.PUFFS); }
     @Override public void emitSmoke(float partial, Sink sink) {
         if (alive()) smokeAt(age+Math.clamp(partial,0f,1f),sink);
     }
     public void smokeAt(float time,Sink sink) {
+        if (muzzle!=null) muzzle.smoke(time,sink);
         smoke.emit(time,light.energy(time-flight),sink,slopeX,slopeZ);
     }
 
     public int flashTint() { return tint; }
     public boolean breakingNow() { return age==flight; }
-    public boolean alive() { return age<tailEnd || payload.alive(); }
-    public int capacity() { return payload.capacity()+launch.strands()*(2+(TAIL+1)*5); }
+    public boolean alive() { return age<tailEnd() || payload.alive(); }
+    public int capacity() { return payload.capacity()+launch.strands()*(2+(TAIL+1)*5)+(muzzle==null?0:Muzzle.POINTS); }
 
     public void tick(ParticleWorkers workers) {
         if (!alive()) return;
@@ -110,6 +118,7 @@ public final class WillowLaunch implements Effect {
                 sink.point(0, 0, 0, 1.15f * core, light.color().equals("auto") ? 0xfff3bb : tint,
                     core * light.brightness());
         }
+        if (muzzle!=null) muzzle.sparks(time,sink);
         emitLift(time,sink,1);
         if (launch.strands()==2) emitLift(time,sink,-1);
     }

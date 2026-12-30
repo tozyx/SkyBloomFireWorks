@@ -57,6 +57,23 @@
   ],
   "additionalProperties": false,
   "$defs": {
+    "curve": {
+      "type":"object", "additionalProperties":false, "required":["points"],
+      "properties":{
+        "mode":{"enum":["linear","smooth","step"],"default":"linear"},
+        "points":{
+          "description":"Strictly increasing normalized times from 0 to 1. Gradient points correspond one-to-one to colors.",
+          "type":"array","minItems":2,"maxItems":16,
+          "items":{
+            "type":"object","additionalProperties":false,"required":["time","value"],
+            "properties":{
+              "time":{"type":"number","minimum":0,"maximum":1},
+              "value":{"type":"number","minimum":0,"maximum":2}
+            }
+          }
+        }
+      }
+    },
     "tint": {"type":"string","pattern":"^(auto|#[0-9a-fA-F]{6})$","default":"auto"},
     "smoke": {
       "type":"object",
@@ -87,7 +104,7 @@
             "sphere",
             "ring",
             "cross",
-            "palm", "fan", "cluster", "pinwheel", "fountain", "canopy"
+            "palm", "fan", "cluster", "pinwheel", "fountain", "canopy", "nebula"
           ]
         },
         "count": {
@@ -101,6 +118,45 @@
           "minimum": 0.01,
           "maximum": 5,
           "default": 1.6
+        },
+        "accents": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "flicker": {"enum":["off","head","trail","both"],"default":"off"},
+            "mixed": {"type":"boolean","default":false},
+            "shed": {"type":"boolean","default":false},
+            "density": {"type":"number","minimum":0.2,"maximum":8,"default":2},
+            "hollow": {"type":"number","minimum":0,"maximum":1,"default":0},
+            "noise": {"type":"number","minimum":0,"maximum":0.5,"default":0.15},
+            "lifeScatter": {"type":"number","minimum":0,"maximum":0.8,"default":0.18},
+            "flickerStart": {"type":"number","minimum":0,"maximum":1,"default":0.65},
+            "frequency": {"type":"number","minimum":0.1,"maximum":12,"default":7},
+            "depth": {"type":"number","minimum":0,"maximum":1,"default":0.95},
+            "coverage": {"type":"number","minimum":0,"maximum":1,"default":0.8},
+            "phase": {"type":"number","minimum":0,"maximum":1,"default":1},
+            "spacing": {"type":"number","minimum":0.05,"maximum":5,"default":0.65},
+            "grainSize": {"type":"number","minimum":0.05,"maximum":2,"default":0.55},
+            "grainLight": {"type":"number","minimum":0,"maximum":4,"default":1.3},
+            "interval": {"type":"integer","minimum":1,"maximum":40,"default":4},
+            "shedLife": {"type":"integer","minimum":1,"maximum":60,"default":14},
+            "inherit": {"type":"number","minimum":0,"maximum":1,"default":0.18},
+            "scatter": {"type":"number","minimum":0,"maximum":1,"default":0.09},
+            "fall": {"type":"number","minimum":0,"maximum":0.3,"default":0.018},
+            "shedSize": {"type":"number","minimum":0.05,"maximum":2,"default":0.42},
+            "shedLight": {"type":"number","minimum":0,"maximum":4,"default":0.9}
+          }
+        },
+        "curves": {
+          "type":"object","additionalProperties":false,
+          "properties":{
+            "gradient":{"$ref":"#/$defs/curve"},
+            "size":{"$ref":"#/$defs/curve"},
+            "glow":{"$ref":"#/$defs/curve"},
+            "width":{"$ref":"#/$defs/curve"},
+            "trail":{"$ref":"#/$defs/curve"},
+            "twinkle":{"$ref":"#/$defs/curve"}
+          }
         },
         "colors": {
           "type": "array",

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:red_dye"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:gunpowder"
+    },
+    {
+      "item": "skybloom:fuse"
+    }
+  ],
+  "result": {
+    "id": "skybloom:firecracker",
+    "count": 2
+  }
+}

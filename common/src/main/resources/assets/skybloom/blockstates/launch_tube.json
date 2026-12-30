@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
-      "model": "minecraft:block/dispenser_vertical"
+    "loaded=false": {
+      "model": "skybloom:block/launch_tube"
+    },
+    "loaded=true": {
+      "model": "skybloom:block/launch_tube_loaded"
     }
   }
 }

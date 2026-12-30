@@ -8,6 +8,8 @@ import com.tozyx.skybloom.gameplay.GameplayView;
 import com.tozyx.skybloom.gameplay.Progress;
 import com.tozyx.skybloom.item.CustomShell;
 import com.tozyx.skybloom.item.GuideBook;
+import com.tozyx.skybloom.item.SparklerItem;
+import com.tozyx.skybloom.launch.FirecrackerBlock;
 import com.tozyx.skybloom.item.SaltItem;
 
 import com.tozyx.skybloom.item.BloomItem;
@@ -49,7 +51,7 @@ public final class SkyBloomFabric implements ModInitializer {
         var tubeMenu = Registry.register(BuiltInRegistries.MENU,ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"launch_tube"),
             new MenuType<LauncherMenu>((id,inv)->new LauncherMenu(id,inv,null,1),FeatureFlags.VANILLA_SET));
         var boxMenu = Registry.register(BuiltInRegistries.MENU,ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"firework_box"),
-            new MenuType<LauncherMenu>((id,inv)->new LauncherMenu(id,inv,null,9),FeatureFlags.VANILLA_SET));
+            new MenuType<LauncherMenu>((id,inv)->new LauncherMenu(id,inv,null,LauncherMenu.BOX_SLOTS),FeatureFlags.VANILLA_SET));
         LauncherMenu.tube=()->tubeMenu;
         LauncherMenu.box=()->boxMenu;
         var tableId = ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"firework_table");
@@ -58,6 +60,11 @@ public final class SkyBloomFabric implements ModInitializer {
         TableMenu.type = () -> menu;
         var table = Registry.register(BuiltInRegistries.BLOCK,tableId,new FireworkTable());
         var items = new ArrayList<Item>();
+        var crackerId=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"firecracker");
+        var cracker=Registry.register(BuiltInRegistries.BLOCK,crackerId,new FirecrackerBlock());
+        items.add(Registry.register(BuiltInRegistries.ITEM,crackerId,new BlockItem(cracker,new Item.Properties())));
+        items.add(Registry.register(BuiltInRegistries.ITEM,
+            ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"sparkler"),new SparklerItem()));
         items.add(Registry.register(BuiltInRegistries.ITEM,GuideBook.ID,new GuideBook()));
         items.add(Registry.register(BuiltInRegistries.ITEM,tableId,new BlockItem(table,new Item.Properties())));
         items.add(Registry.register(BuiltInRegistries.ITEM,SaltItem.ID,new SaltItem()));

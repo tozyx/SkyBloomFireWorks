@@ -1,0 +1,121 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "skybloom:block/firecracker_cord"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_0"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_1"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_2"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_3"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_4"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_5"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_6"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7|8"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_7"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7|8|9"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_8"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7|8|9|10"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_9"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7|8|9|10|11"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_10"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7|8|9|10|11|12"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_11"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7|8|9|10|11|12|13"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_12"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7|8|9|10|11|12|13|14"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_13"
+      }
+    }
+  ]
+}

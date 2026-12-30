@@ -58,7 +58,10 @@ final class PresetLibrary {
     void save(Kind kind,String name,ShellDesign.Layer layer,boolean replace) throws IOException {
         JsonObject obj=new JsonObject();
         if (kind==Kind.LAYER) obj.add("layer",JSON.toJsonTree(layer));
-        else obj.add("colors",JSON.toJsonTree(layer.colors()));
+        else {
+            obj.add("colors",JSON.toJsonTree(layer.colors()));
+            if (layer.curves().gradient()!=null) obj.add("gradient",JSON.toJsonTree(layer.curves().gradient()));
+        }
         DesignerFiles.writeText(path(kind,name),JSON.toJson(obj),replace);
     }
 
@@ -84,6 +87,14 @@ final class PresetLibrary {
         var layer=root.get("layer");
         if (layer==null || !layer.isJsonObject()) throw new IllegalArgumentException(tr("preset.choose"));
         return ShellDesign.parseLayer(layer.getAsJsonObject());
+    }
+
+    ShellDesign.Curve gradient(String name) throws IOException {
+        return name.startsWith("@")?null:gradient(read(path(Kind.COLORS,name)));
+    }
+
+    static ShellDesign.Curve gradient(JsonObject root) {
+        return root.has("gradient")?ShellDesign.Curve.parse(root.getAsJsonObject("gradient")):null;
     }
 
     List<String> colors(String name) throws IOException {

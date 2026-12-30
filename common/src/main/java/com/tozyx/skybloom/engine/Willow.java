@@ -13,6 +13,8 @@ public final class Willow implements Effect {
     private final Curve curve;
     interface Curve { void write(int t,int index,float[] x,float[] y,float[] z); }
     private final Palette palette;
+    private final SparkAccents accents;
+    private final ShellDesign.Curves curves;
     // The hash has only 256 possible phases. Shells with the same age share the table per worker.
     private static final ThreadLocal<Flicker> FLICKER = ThreadLocal.withInitial(Flicker::new);
     private static final class Flicker {
@@ -42,7 +44,7 @@ public final class Willow implements Effect {
 
     public Willow(long seed, Palette palette) {
         this(palette,null,new float[216],new float[216],new float[216],
-            new float[216],new float[216],0,0,0,null);
+            new float[216],new float[216],0,0,0,null,null);
         Random rng=new Random(seed);
         for (int i=0;i<count;i++) {
             Branch b=branch(rng,i);
@@ -52,8 +54,10 @@ public final class Willow implements Effect {
     }
 
     Willow(Palette palette,ShellDesign.Layer layer,float[] sx,float[] sy,float[] sz,
-           float[] life,float[] width,float ox,float oy,float oz,Curve curve) {
+           float[] life,float[] width,float ox,float oy,float oz,Curve curve,SparkAccents accents) {
+        this.accents=accents;
         this.palette=palette;
+        curves=layer==null?ShellDesign.Curves.EMPTY:layer.curves();
         this.life=life; this.width=width;
         this.ox=ox; this.oy=oy; this.oz=oz;
         this.curve=curve;
@@ -136,6 +140,7 @@ public final class Willow implements Effect {
         float[] flickers = densityLimit==0 || sink.detail().embers()==0 ? null : FLICKER.get().at(age+t);
         int step = sink.detail().trailStep();
         int density = sink.detail().embers()*densityLimit/100;
+        boolean grains=accents!=null && accents.fx.grains() && sink.detail().embers()>0;
         if (curve!=null) curve.write(age+1,(age+1)%ring*count,x,y,z);
         int next=(age+1)%ring*count;
         int last = Math.min(trail-1,age);
@@ -157,9 +162,14 @@ public final class Willow implements Effect {
             float py = oy+y[head+i] + t * (curve==null ? vy[i] : y[next+i]-y[head+i]);
             float pz = oz+z[head+i] + t * (curve==null ? vz[i] : z[next+i]-z[head+i]);
             float burn = (age + t) / life[i];
+            float pulse=accents==null?1:accents.pulse(i,age+t,life[i]);
             if (burn < 1) {
-                sink.point(px, py, pz, width[i] * 1.32f, palette.at(.62f * burn),
-                    Math.min(1, (1 - burn) * 5)*glow);
+                float radius=width[i]*1.32f*ShellDesign.Curves.sample(curves.size(),burn);
+                float energy=Math.min(1,(1-burn)*5)*glow*ShellDesign.Curves.sample(curves.glow(),burn)
+                    *ShellDesign.Curves.sample(curves.gradient(),burn);
+                if (accents!=null && accents.head) energy*=pulse;
+                if (radius>0 && energy>0) sink.point(px,py,pz,radius,
+                    curves.gradient()==null?palette.at(.62f*burn):palette.at(burn,curves.gradient()),energy);
             }
             if (tailBrightness==0) continue;
             int first=0;
@@ -180,12 +190,19 @@ public final class Willow implements Effect {
                 float fuel = Math.clamp((life[i] - tick) / 16, 0f, 1f);
                 if (fuel > 0 && (j != 0 || t > 0)) {
                     float fade = tailFade[j] * fuel * tailBrightness;
-                    int color = palette.at(.44f * tick / life[i] + .62f * tail);
-                    float size = width[i] * (1 - .7f * tail);
-                    sink.draw(px, py, pz, (ox+x[k]), (oy+y[k]), (oz+z[k]), size * .32f, color, fade * .42f);
+                    float emitted=tick/life[i];
+                    int color = curves.gradient()==null?palette.at(.44f*tick/life[i]+.62f*tail):palette.at(emitted,curves.gradient());
+                    fade*=ShellDesign.Curves.sample(curves.gradient(),emitted)*ShellDesign.Curves.sample(curves.trail(),tail);
+                    float size = width[i] * (1 - .7f * tail)*ShellDesign.Curves.sample(curves.width(),tail);
+                    if (accents!=null && accents.tail) fade*=pulse;
+                    if (size>0 && fade>0) {
+                        sink.draw(px,py,pz,ox+x[k],oy+y[k],oz+z[k],size*.32f,color,fade*.42f);
+                        if (grains)
+                            accents.grain(sink,i,tick,px,py,pz,ox+x[k],oy+y[k],oz+z[k],size,color,fade*.42f);
+                    }
                     // Independent square sparks hang briefly behind the falling stars.
                     int hash = (i * 733 + tick * 1999) * 0x45d9f3b;
-                    if (flickers!=null && (hash & 3) != 0 && (hash >>> 16)%100<density) {
+                    if (size>0 && fade>0 && flickers!=null && (hash & 3) != 0 && (hash >>> 16)%100<density) {
                         float flicker = flickers[hash & 255];
                         float jitter = (((hash >>> 8) & 255) / 255f - .5f) * tail;
                         sink.point((ox+x[k]) + jitter, (oy+y[k]) - tail * tail * 2, (oz+z[k]),

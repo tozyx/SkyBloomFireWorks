@@ -2,6 +2,7 @@ package com.tozyx.skybloom.launch;
 
 import com.tozyx.skybloom.item.CustomShell;
 import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
@@ -9,28 +10,37 @@ import net.minecraft.world.item.ItemStack;
 
 public final class LauncherMenu extends AbstractContainerMenu {
     public static Supplier<MenuType<LauncherMenu>> tube, box;
+    public static final int BOX_SLOTS=FiringOrder.SLOTS;
+    public static final int ORDER=90, FILL=100;
+    // A yaw update uses two signed-byte button IDs. Only commit the complete pair.
+    public static final int SECTOR=46, DEGREE=52, FACE_PLAYER=120;
+    private int pendingSector=-1;
     public final int count;
     private final LauncherEntity entity;
     private final ContainerData data;
 
     public LauncherMenu(int id,Inventory inv,LauncherEntity entity,int count) {
-        super((count==9?box:tube).get(),id);
+        super((count==BOX_SLOTS?box:tube).get(),id);
         this.entity=entity;
         this.count=count;
         Container storage=entity==null?new SimpleContainer(count):entity.ammo;
-        data=entity==null?new SimpleContainerData(3):new ContainerData() {
-            public int getCount() { return 3; }
+        // Container data is transmitted as signed shorts. Keep all 64 position bits.
+        int fields=count==1?7:3;
+        data=entity==null?new SimpleContainerData(fields):new ContainerData() {
+            public int getCount() { return fields; }
             public int get(int i) {
+                if (i>=3) return (short)(entity.getBlockPos().asLong()>>>((i-3)*16));
                 if (i==2) return entity.adjustable?1:0;
-                if (count==9) return i==0?entity.interval:entity.order.ordinal();
+                if (count==BOX_SLOTS) return i==0?entity.interval:entity.order.ordinal();
                 return i==0?entity.tilt:entity.yaw;
             }
             public void set(int i,int value) { }
         };
         addDataSlots(data);
         for (int i=0;i<count;i++) {
-            int cell=count==1?4:i;
-            addSlot(new Slot(storage,i,18+26*(cell%3),34+26*(cell/3)) {
+            int x=11+20*(i%FiringOrder.SIDE);
+            int y=28+20*(i/FiringOrder.SIDE);
+            addSlot(new Slot(storage,i,x,y) {
                 @Override public int getMaxStackSize() { return 1; }
                 @Override public boolean mayPlace(ItemStack stack) { return CustomShell.valid(stack); }
             });
@@ -40,6 +50,11 @@ public final class LauncherMenu extends AbstractContainerMenu {
     }
 
     public boolean adjustable() { return count==1 && data.get(2)==1; }
+    public BlockPos tubePosition() {
+        long packed=0;
+        for (int i=0;i<4;i++) packed|=(data.get(i+3)&0xffffL)<<(16*i);
+        return BlockPos.of(packed);
+    }
     public int tilt() { return data.get(0); }
     public int yaw() { return data.get(1); }
     public int interval() { return data.get(0); }
@@ -60,6 +75,7 @@ public final class LauncherMenu extends AbstractContainerMenu {
         var before = new ItemStack[count];
         for (int i=0;i<count;i++) before[i]=entity.ammo.getItem(i);
         super.clicked(slot,button,type,p);
+        entity.syncDisplay();
         for (int i=0;i<count;i++) {
             var now=entity.ammo.getItem(i);
             if (now!=before[i]) entity.loaders[i]=now.isEmpty()?null:p.getUUID();
@@ -81,20 +97,29 @@ public final class LauncherMenu extends AbstractContainerMenu {
 
     // Button IDs stay within the vanilla signed byte. Selection is local to each viewer.
     @Override public boolean clickMenuButton(Player p,int id) {
-        if (entity==null || !stillValid(p) || id<0 || id>=129) return false;
-        int i=id%10, op=id/10;
-        if (i>=count) return false;
+        if (entity==null || !stillValid(p) || id<0 || id>120) return false;
         if (entity.adjustable) {
-            if (op==12) entity.yaw=Math.floorMod(Math.round(p.getYRot()),360);
-            else if (op<4) entity.tilt=Math.clamp(tilt()+new int[]{-5,-1,1,5}[op],0,45);
-            else if (op<8) entity.yaw=Math.floorMod(yaw()+new int[]{-15,-1,1,15}[op-4],360);
+            if (id>=SECTOR && id<DEGREE) {
+                pendingSector=id-SECTOR;
+                return true;
+            }
+            int sector=pendingSector;
+            pendingSector=-1;
+            if (id==FACE_PLAYER) entity.yaw=Math.floorMod(Math.round(p.getYRot()),360);
+            else if (id<SECTOR) entity.tilt=id;
+            else if (id>=DEGREE && id<DEGREE+60 && sector>=0) entity.yaw=sector*60+id-DEGREE;
             else return false;
-        } else if (count!=9 || op<9 || op>11 || (op==11 && i>1)) {
+            entity.syncAngles();
+        } else if (count!=BOX_SLOTS) {
             return false;
-        } else if (op==9) {
+        } else if (id<=FiringOrder.MAX_INTERVAL-FiringOrder.MIN_INTERVAL) {
+            if (entity.order==FiringOrder.SALVO) return false;
+            entity.interval=FiringOrder.MIN_INTERVAL+id;
+        } else if (id==ORDER) {
             var modes=FiringOrder.values();
             entity.order=modes[(order().ordinal()+1)%modes.length];
-        } else if (op==10) {
+        } else if (id>=FILL && id<FILL+count) {
+            int i=id-FILL;
             var sample=entity.ammo.getItem(i);
             if (!CustomShell.valid(sample)) return false;
             for (int j=0;j<count;j++) if (entity.ammo.getItem(j).isEmpty()) {
@@ -106,7 +131,8 @@ public final class LauncherMenu extends AbstractContainerMenu {
                 entity.loaders[j]=p.getUUID();
                 entity.ammo.setItem(j,sample.copyWithCount(1));
             }
-        } else entity.interval=Math.clamp(interval()+(i==0?-1:1),1,100);
+        } else return false;
+        entity.syncDisplay();
         entity.setChanged();
         broadcastChanges();
         return true;

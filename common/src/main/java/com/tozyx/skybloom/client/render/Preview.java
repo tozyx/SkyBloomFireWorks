@@ -489,29 +489,19 @@ public final class Preview implements AsyncPacking.Source {
 
     private static int muzzleCount;
 
-    private static void muzzle(BloomItem.Launch event) {
-        var world=Minecraft.getInstance().level;
-        var pad=event.pad();
-        if (world==null || Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(pad)>96*96) return;
-        if (++muzzleCount>12) return;
-        var random=new java.util.Random(event.seed());
-        var dir=Vec3.directionFromRotation(event.tilt()-90,event.yaw());
-        world.addParticle(net.minecraft.core.particles.ParticleTypes.FLASH,true,pad.x,pad.y,pad.z,0,0,0);
-        for (int i=0;i<14;i++) {
-            boolean smoke=i>=10;
-            double speed=smoke?.07:random.nextDouble(.13,.45);
-            world.addParticle(smoke?net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE:
-                net.minecraft.core.particles.ParticleTypes.FLAME,true,pad.x,pad.y,pad.z,
-                dir.x*speed+random.nextGaussian()*.045,dir.y*speed,dir.z*speed+random.nextGaussian()*.045);
-        }
-    }
-
     public static void receive(BloomItem.Launch event) {
         String id = event.preset();
+        if (id.equals("firecracker")) {
+            var mc=Minecraft.getInstance();
+            if (mc.level!=null && mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(event.pad())<=96*96) {
+                java.util.function.Supplier<Effect> factory=()->new com.tozyx.skybloom.engine.CrackerChain(event.seed());
+                start(mc.level,new Preview(event.pad(),factory.get(),factory));
+            }
+            return;
+        }
         if (id.equals("custom")) {
             try {
-                int accepted = launchAt(ShellData.design(event.design()),event.pad(),event.yaw(),event.seed(),event.tilt());
-                if (accepted!=0) muzzle(event);
+                int accepted = launchAt(ShellData.design(event.design()),event.pad(),event.yaw(),event.seed(),event.tilt(),true);
                 if (settings.diagnostics() && accepted==0) LogUtils.getLogger().info("SkyBloomFireWorks launch rejected at {}",event.pad());
             }
             catch (RuntimeException e) { LogUtils.getLogger().warn("Invalid custom launch",e); }
@@ -531,21 +521,25 @@ public final class Preview implements AsyncPacking.Source {
     }
 
     private static int launchAt(ShellDesign design, Vec3 pad, float yaw, long seed) {
-        return launchAt(design,pad,yaw,seed,0);
+        return launchAt(design,pad,yaw,seed,0,false);
     }
 
-    private static int launchAt(ShellDesign design, Vec3 pad, float yaw, long seed,int tilt) {
+    private static int launchAt(ShellDesign design, Vec3 pad, float yaw, long seed,int tilt,boolean fromTube) {
         var mc = Minecraft.getInstance();
         if (mc.level == null) return 0;
+        boolean muzzle=fromTube && muzzleCount<16
+            && mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(pad)<=96*96;
         java.util.function.Supplier<WillowLaunch> factory = () -> {
             var shell = design == null ? new WillowLaunch(seed)
                 : new WillowLaunch(design, new LayeredBurst(design, yaw, seed), seed);
             shell.aim(yaw,tilt);
+            if (muzzle) shell.enableMuzzle(seed);
             return shell;
         };
         var shell = factory.get();
         Preview item = new Preview(pad.add(shell.travelX(),shell.height(),shell.travelZ()),shell,factory::get);
         if (!start(mc.level, item)) return 0;
+        if (muzzle) muzzleCount++;
         item.play(pad, SoundEvents.FIREWORK_ROCKET_LAUNCH, .78f);
         return 1;
     }

@@ -5,7 +5,7 @@ public final class Palette {
     static final java.util.List<String> GOLD_STOPS = java.util.List.of("#FFFADA","#FFDB68","#FFAE32","#EB6220","#782809");
     public static final Palette GOLD = from(GOLD_STOPS);
 
-    static Palette from(java.util.List<String> colors) {
+    public static Palette from(java.util.List<String> colors) {
         return new Palette(colors.stream().mapToInt(c->Integer.parseInt(c.substring(1),16)).toArray());
     }
     private final int[] stops;
@@ -26,8 +26,10 @@ public final class Palette {
         }
     }
 
-    public int at(float time) {
-        float index = Math.clamp(time, 0f, 1f) * (stops.length - 1);
+    public int at(float time) { return at(time,null); }
+
+    public int at(float time,ShellDesign.Curve gradient) {
+        float index = gradient==null ? Math.clamp(time,0f,1f)*(stops.length-1) : gradient.index(time);
         int left = Math.min((int) index, stops.length - 2);
         int a = stops[left];
         float t = index - left;

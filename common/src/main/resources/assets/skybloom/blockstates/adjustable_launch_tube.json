@@ -1,7 +1,5 @@
 {
   "variants": {
-    "": {
-      "model": "minecraft:block/dropper_vertical"
-    }
+    "": { "model": "skybloom:block/tube_base" }
   }
 }

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "星云流金",
+  "seed": 42,
+  "layers": [{
+    "shape": "nebula", "star": "plain", "count": 320, "speed": 1.85,
+    "life": 68, "trail": 9, "gravity": 0.012, "size": 0.25,
+    "colors": ["#FFF5D6","#FFC363","#EF752C"],
+    "accents": {
+      "density": 2.2, "hollow": 0.08, "noise": 0.14, "lifeScatter": 0.22,
+      "flicker": "both", "flickerStart": 0.6, "frequency": 7,
+      "mixed": true, "spacing": 0.7, "grainSize": 0.55,
+      "shed": true, "interval": 5, "shedLife": 18, "fall": 0.016
+    }
+  }]
+}

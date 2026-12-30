@@ -65,10 +65,28 @@ public final class DesignSession {
         selected = n;
     }
 
+    private State gestureStart;
+
+    public void beginGesture() {
+        gestureStart=state;
+    }
+
+    public void endGesture(boolean cancel) {
+        var start=gestureStart;
+        gestureStart=null;
+        if (start==null || start.equals(state)) return;
+        if (cancel) apply(start);
+        else remember(start);
+    }
+
     private void commit(State next) {
         if (state.equals(next)) return;
         var old = state;
         apply(next);
+        if (gestureStart==null) remember(old);
+    }
+
+    private void remember(State old) {
         past.push(old);
         if (past.size()>48) past.removeLast();
         future.clear();
@@ -121,6 +139,29 @@ public final class DesignSession {
         layer.add("colors",JsonParser.parseString("[\"#FFF6D1\",\"#FF9933\"]"));
         return layer;
     }
+    private static final class Defaults {
+        static final JsonObject ROOT=JsonParser.parseString(blank().toJson()).getAsJsonObject();
+        static final JsonObject LAYER=ROOT.getAsJsonArray("layers").get(0).getAsJsonObject();
+        static final JsonObject CHILD=fresh(true);
+        static final JsonObject ACCENTS=CLIPBOARD_JSON.toJsonTree(ShellDesign.Accents.DEFAULT).getAsJsonObject();
+    }
+
+    /** Match the defaults used when creating a layer or attaching its first child. */
+    public String numericDefault(String key) {
+        var layer=row().layer();
+        if (key.startsWith("accents.")) return Defaults.ACCENTS.get(key.substring(8)).getAsString();
+        int dot=key.indexOf('.');
+        if (dot>=0) return Defaults.ROOT.getAsJsonObject(key.substring(0,dot)).get(key.substring(dot+1)).getAsString();
+        return switch (key) {
+            case "seed" -> Defaults.ROOT.get(key).getAsString();
+            case "duration","brightness" -> Defaults.ROOT.getAsJsonObject("flash").get(key).getAsString();
+            case "at" -> Integer.toString(Math.min(20,layer.life()));
+            case "every" -> Integer.toString(Math.ceilDiv(layer.count(),10));
+            case "spinStep" -> "0";
+            default -> (row().depth()>0 && Defaults.CHILD.has(key) ? Defaults.CHILD : Defaults.LAYER).get(key).getAsString();
+        };
+    }
+
     public static ShellDesign blank() {
         return blank("Untitled");
     }
@@ -178,7 +219,16 @@ public final class DesignSession {
     }
 
     public void applyColors(List<String> colors) {
-        change(layer->layer.add("colors",CLIPBOARD_JSON.toJsonTree(colors)));
+        applyColors(colors,null);
+    }
+
+    public void applyColors(List<String> colors,ShellDesign.Curve gradient) {
+        change(layer->{
+            layer.add("colors",CLIPBOARD_JSON.toJsonTree(colors));
+            var curves=layer.getAsJsonObject("curves");
+            if (gradient==null) curves.remove("gradient");
+            else curves.add("gradient",CLIPBOARD_JSON.toJsonTree(gradient));
+        });
     }
 
     public void edit(Action action) {

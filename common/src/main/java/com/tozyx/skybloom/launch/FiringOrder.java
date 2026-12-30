@@ -1,25 +1,28 @@
 package com.tozyx.skybloom.launch;
 
-import java.util.Arrays;
 import java.util.random.RandomGenerator;
 
-/** Slots are row-major. Only occupied slots consume a beat. */
+/** A timed beat belongs to a position, even when it has no shell. */
 public enum FiringOrder {
-    ROW("order.row",0,1,2,3,4,5,6,7,8),
-    COLUMN("order.column",0,3,6,1,4,7,2,5,8),
-    ALTERNATE("order.alternate",0,2,3,5,6,8,1,7,4),
-    RANDOM("order.random"),
-    SALVO("order.salvo");
+    ROW("order.row"), COLUMN("order.column"), ALTERNATE("order.alternate"),
+    RANDOM("order.random"), SALVO("order.salvo");
 
+    public static final int SIDE=4, SLOTS=SIDE*SIDE;
+    public static final int MIN_INTERVAL=20, DEFAULT_INTERVAL=40, MAX_INTERVAL=100;
     public final String label;
-    private final int[] order;
-    FiringOrder(String label,int... order) {
-        this.label=label;
-        this.order=order.length==0?new int[]{0,1,2,3,4,5,6,7,8}:order;
-    }
+    FiringOrder(String label) { this.label=label; }
 
     public int[] plan(int mask,RandomGenerator rng) {
-        int[] slots=Arrays.stream(order).filter(i->(mask & (1<<i))!=0).toArray();
+        if (mask==0) return new int[0];
+        int[] slots=new int[SLOTS];
+        for (int i=0;i<SLOTS;i++) {
+            int row=i/SIDE, col=i%SIDE;
+            slots[i]=switch (this) {
+                case COLUMN -> col*SIDE+row;
+                case ALTERNATE -> row*SIDE+(col%2==0 ? col/2 : SIDE-1-col/2);
+                default -> i;
+            };
+        }
         if (this==RANDOM) for (int i=slots.length-1;i>0;i--) {
             int j=rng.nextInt(i+1);
             int tmp=slots[i]; slots[i]=slots[j]; slots[j]=tmp;

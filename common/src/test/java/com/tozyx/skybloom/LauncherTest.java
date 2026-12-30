@@ -63,15 +63,15 @@ class LauncherTest {
         } finally { buf.release(); }
     }
 
-    @Test void boxHasNineDistinctPositionsAndOrderedTimes() {
+    @Test void boxHasSixteenDistinctPositionsAndOrderedTimes() {
         var seen=new HashSet<Vec3>();
-        for (int i=0;i<9;i++) {
+        for (int i=0;i<16;i++) {
             var cue=LaunchCue.slot(true,i,90,15,"shell");
             assertTrue(seen.add(cue.offset()));
             assertTrue(cue.offset().length()<.5);
-            assertEquals(i*8,cue.delayTicks());
+            assertEquals(i*40,cue.delayTicks());
         }
-        assertThrows(IllegalArgumentException.class,()->LaunchCue.slot(true,9,0,0,""));
+        assertThrows(IllegalArgumentException.class,()->LaunchCue.slot(true,16,0,0,""));
         assertThrows(IllegalArgumentException.class,()->LaunchCue.slot(false,1,0,0,""));
         assertThrows(IllegalArgumentException.class,()->LaunchCue.slot(false,0,0,46,""));
     }

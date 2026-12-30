@@ -76,6 +76,8 @@ final class GuideIndex {
         article("launchers","launch_tube","adjustable_launch_tube","firework_box");
         article("launchers","adjustable_launch_tube","launch_tube","firework_box");
         article("launchers","firework_box","launch_tube","advanced");
+        article("launchers","firecracker","sparkler","fuse");
+        article("launchers","sparkler","firecracker");
         var connection=Minecraft.getInstance().getConnection();
         for (String key:List.of("red_peony","orange_fan","yellow_palm","green_cross","cyan_cross","blue_ring","purple_ring","white_peony")) {
             var recipe=recipe(key);

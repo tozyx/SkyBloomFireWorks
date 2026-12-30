@@ -72,7 +72,7 @@ public enum Research {
 
     public static int shape(ShellDesign.Shape shape) {
         return switch (shape) {
-            case cluster -> CLUSTER.bit();
+            case cluster,nebula -> CLUSTER.bit();
             case pinwheel -> PINWHEEL.bit();
             case canopy -> CANOPY.bit();
             case fountain -> FOUNTAIN.bit();
@@ -90,6 +90,7 @@ public enum Research {
             if (depth > 0) mask |= depth == 1 ? SPLIT.bit() : DOUBLE_SPLIT.bit();
             if (layer.hidden()) continue;
             mask |= star(layer.star());
+            if (layer.effects().flicker()!=ShellDesign.Flicker.off) mask |= TWINKLE.bit();
             mask |= shape(layer.shape());
         }
         if (count > 1) mask |= LAYERS_3.bit();

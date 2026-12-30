@@ -9,6 +9,9 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import com.tozyx.skybloom.client.editor.DesignLibrary;
 import com.tozyx.skybloom.client.editor.DesignerScreen;
 import com.tozyx.skybloom.client.launch.LauncherScreen;
+import com.tozyx.skybloom.client.launch.BoxCaps;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import com.tozyx.skybloom.launch.LauncherEntity;
 import com.tozyx.skybloom.client.render.Preview;
 import com.tozyx.skybloom.item.BloomItem;
 import com.tozyx.skybloom.crafting.TableMenu;
@@ -46,6 +49,19 @@ public final class SkyBloomNeoForgeClient {
     @SubscribeEvent
     public static void itemColors(RegisterColorHandlersEvent.Item event) {
         event.register(CustomShell::tint,BuiltInRegistries.ITEM.get(CustomShell.ID));
+    }
+
+    @SubscribeEvent
+    public static void barrelModels(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional event) {
+        event.register(new ModelResourceLocation(BoxCaps.EMPTY,ModelResourceLocation.STANDALONE_VARIANT));
+        event.register(new ModelResourceLocation(BoxCaps.LOADED,ModelResourceLocation.STANDALONE_VARIANT));
+    }
+
+    @SubscribeEvent
+    public static void boxCaps(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(LauncherEntity.type.get(),context->new BoxCaps(context,
+            id->net.minecraft.client.Minecraft.getInstance().getModelManager().getModel(
+                new ModelResourceLocation(id,ModelResourceLocation.STANDALONE_VARIANT))));
     }
 
     @SubscribeEvent

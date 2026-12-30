@@ -13,15 +13,15 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LaunchSequenceTest {
-    @Test void mixedBoxesSkipHolesAndNeverRepeat() {
-        for (var order:FiringOrder.values()) for (int mask=0;mask<512;mask++) {
+    @Test void mixedBoxesKeepHolesAndNeverRepeat() {
+        for (var order:FiringOrder.values()) for (int mask:new int[]{0,1,5,0x8000,0x5555,0xffff}) {
             int[] plan=order.plan(mask,new Random(33));
-            assertEquals(Integer.bitCount(mask),plan.length);
-            assertEquals(mask,Arrays.stream(plan).map(i->1<<i).reduce(0,(a,b)->a|b));
+            assertEquals(mask==0?0:16,plan.length);
+            assertEquals(mask==0?0:0xffff,Arrays.stream(plan).map(i->1<<i).reduce(0,(a,b)->a|b));
             assertArrayEquals(plan,order.plan(mask,new Random(33)));
         }
-        assertArrayEquals(new int[]{0,3,6,1,4,7,2,5,8},FiringOrder.COLUMN.plan(511,new Random()));
-        assertArrayEquals(new int[]{0,2,3,5,6,8,1,7,4},FiringOrder.ALTERNATE.plan(511,new Random()));
+        assertArrayEquals(new int[]{0,4,8,12,1,5,9,13,2,6,10,14,3,7,11,15},FiringOrder.COLUMN.plan(511,new Random()));
+        assertArrayEquals(new int[]{0,3,1,2,4,7,5,6,8,11,9,10,12,15,13,14},FiringOrder.ALTERNATE.plan(511,new Random()));
     }
 
     private ShellData example(String name) throws Exception {

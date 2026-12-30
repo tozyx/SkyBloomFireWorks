@@ -21,6 +21,22 @@ public final class LauncherBlock extends Block implements EntityBlock {
             .forGetter((LauncherBlock b)->b.box),com.mojang.serialization.Codec.BOOL.optionalFieldOf("adjustable",false)
             .forGetter((LauncherBlock b)->b.adjustable)).apply(instance,LauncherBlock::new));
     final boolean box, adjustable;
+    static final net.minecraft.world.level.block.state.properties.BooleanProperty LOADED =
+        net.minecraft.world.level.block.state.properties.BooleanProperty.create("loaded");
+
+    @Override protected void createBlockStateDefinition(
+            net.minecraft.world.level.block.state.StateDefinition.Builder<Block,BlockState> builder) {
+        builder.add(LOADED);
+    }
+
+    private static final net.minecraft.world.phys.shapes.VoxelShape BOX_SHAPE=Block.box(0,0,0,16,12,16);
+    private static final net.minecraft.world.phys.shapes.VoxelShape TUBE_SHAPE=Block.box(5,0,5,11,17.5,11);
+    @Override protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+            net.minecraft.world.level.BlockGetter world,BlockPos pos,net.minecraft.world.phys.shapes.CollisionContext context) {
+        if (adjustable && world.getBlockEntity(pos) instanceof LauncherEntity tube && tube.tilt()!=0)
+            return tube.angledShape();
+        return box?BOX_SHAPE:TUBE_SHAPE;
+    }
 
     public LauncherBlock(boolean box) { this(box,false); }
 
@@ -32,7 +48,8 @@ public final class LauncherBlock extends Block implements EntityBlock {
     }
 
     private LauncherBlock(Properties properties,boolean box,boolean adjustable) {
-        super(properties);
+        super(adjustable?properties.dynamicShape():properties);
+        registerDefaultState(stateDefinition.any().setValue(LOADED,false));
         this.box=box;
         this.adjustable=adjustable && !box;
     }

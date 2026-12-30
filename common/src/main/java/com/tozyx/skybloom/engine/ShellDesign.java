@@ -97,20 +97,174 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
         int rgb = Integer.parseInt(first.colors.getFirst().substring(1),16);
         return 0x404040 + ((rgb & 0xfcfcfc) >> 2) * 3;
     }
-    public enum Shape { sphere, ring, cross, palm, fan, cluster, pinwheel, canopy, fountain }
+    public enum Shape { sphere, ring, cross, palm, fan, cluster, pinwheel, canopy, fountain, nebula }
     public enum Star { plain, willow, twinkle, bees, colorShift, crackle }
     public record Split(int at, int every, float spinStep, List<Layer> layers) {
         public Split { layers = List.copyOf(layers); }
     }
+    public enum Blend { linear, smooth, step }
+    public record Point(float time,float value) {
+        public Point {
+            range("point.time",time,0,1);
+            range("point.value",value,0,2);
+        }
+    }
+    public record Curve(Blend mode,List<Point> points) {
+        public Curve {
+            points=List.copyOf(points);
+            range("curve.points",points.size(),2,16);
+            if (mode==null || points.getFirst().time!=0 || points.getLast().time!=1)
+                throw new IllegalArgumentException("Curve must span 0 to 1");
+            for (int i=1;i<points.size();i++) if (points.get(i).time<=points.get(i-1).time)
+                throw new IllegalArgumentException("Curve points must be strictly ordered");
+        }
+        public static Curve flat(int count) {
+            var points=new ArrayList<Point>();
+            for (int i=0;i<count;i++) points.add(new Point((float)i/(count-1),1));
+            return new Curve(Blend.linear,points);
+        }
+        public static Curve parse(JsonObject o) {
+            fields(o,"mode","points");
+            var points=new ArrayList<Point>();
+            for (var item:array(o,"points")) {
+                var point=item.getAsJsonObject();
+                fields(point,"time","value");
+                points.add(new Point((float)number(point,"time",-1),(float)number(point,"value",-1)));
+            }
+            return new Curve(o.has("mode")?Blend.valueOf(text(o.get("mode"),"mode")):Blend.linear,points);
+        }
+        // The fractional stop index is shared by the RGB ramp and its brightness envelope.
+        public float index(float time) {
+            if (time<=0) return 0;
+            if (time>=1) return points.size()-1;
+            int i=0;
+            while (points.get(i+1).time<=time) i++;
+            float a=points.get(i).time,b=points.get(i+1).time;
+            float f=(time-a)/(b-a);
+            return i+switch(mode) {
+                case linear -> f;
+                case smooth -> f*f*(3-2*f);
+                // Hold the nearest stop so the final color appears before the star expires.
+                case step -> f<.5f?0f:1f;
+            };
+        }
+        public float at(float time) {
+            float index=index(time);
+            int i=Math.min((int)index,points.size()-2);
+            float a=points.get(i).value;
+            return a+(points.get(i+1).value-a)*(index-i);
+        }
+    }
+    public record Curves(Curve gradient,Curve size,Curve glow,Curve width,Curve trail,Curve twinkle) {
+        public static final Curves EMPTY=new Curves(null,null,null,null,null,null);
+        private static Curve read(JsonObject o,String key) {
+            return o.has(key)?Curve.parse(o.getAsJsonObject(key)):null;
+        }
+        static Curves parse(JsonObject o) {
+            fields(o,"gradient","size","glow","width","trail","twinkle");
+            return new Curves(read(o,"gradient"),read(o,"size"),read(o,"glow"),
+                read(o,"width"),read(o,"trail"),read(o,"twinkle"));
+        }
+        public static float sample(Curve curve,float t) { return curve==null?1:curve.at(t); }
+    }
+
+    public enum Flicker { off, head, trail, both }
+    public record Accents(Flicker flicker, boolean mixed, boolean shed,
+                          float density,
+                          float hollow,
+                          float noise,
+                          float lifeScatter,
+                          float flickerStart,
+                          float frequency,
+                          float depth,
+                          float coverage,
+                          float phase,
+                          float spacing,
+                          float grainSize,
+                          float grainLight,
+                          int interval,
+                          int shedLife,
+                          float inherit,
+                          float scatter,
+                          float fall,
+                          float shedSize,
+                          float shedLight) {
+        public static final Accents DEFAULT=read(new JsonObject());
+        public Accents {
+            range("accents.density",density,0.2f,8f);
+            range("accents.hollow",hollow,0f,1f);
+            range("accents.noise",noise,0f,0.5f);
+            range("accents.lifeScatter",lifeScatter,0f,0.8f);
+            range("accents.flickerStart",flickerStart,0f,1f);
+            range("accents.frequency",frequency,0.1f,12f);
+            range("accents.depth",depth,0f,1f);
+            range("accents.coverage",coverage,0f,1f);
+            range("accents.phase",phase,0f,1f);
+            range("accents.spacing",spacing,0.05f,5f);
+            range("accents.grainSize",grainSize,0.05f,2f);
+            range("accents.grainLight",grainLight,0f,4f);
+            range("accents.interval",interval,1f,40f);
+            range("accents.shedLife",shedLife,1f,60f);
+            range("accents.inherit",inherit,0f,1f);
+            range("accents.scatter",scatter,0f,1f);
+            range("accents.fall",fall,0f,0.3f);
+            range("accents.shedSize",shedSize,0.05f,2f);
+            range("accents.shedLight",shedLight,0f,4f);
+        }
+        private static boolean flag(JsonObject o,String key) {
+            if (!o.has(key)) return false;
+            if (!o.get(key).isJsonPrimitive() || !o.getAsJsonPrimitive(key).isBoolean())
+                throw new IllegalArgumentException(key+" must be boolean");
+            return o.get(key).getAsBoolean();
+        }
+        static Accents read(JsonObject o) {
+            fields(o,"flicker","mixed","shed","density","hollow","noise","lifeScatter","flickerStart","frequency","depth","coverage","phase","spacing","grainSize","grainLight","interval","shedLife","inherit","scatter","fall","shedSize","shedLight");
+            return new Accents(o.has("flicker")?Flicker.valueOf(text(o.get("flicker"),"flicker")):Flicker.off,
+                flag(o,"mixed"),flag(o,"shed"),
+                (float)number(o,"density",2),
+                (float)number(o,"hollow",0),
+                (float)number(o,"noise",0.15),
+                (float)number(o,"lifeScatter",0.18),
+                (float)number(o,"flickerStart",0.65),
+                (float)number(o,"frequency",7),
+                (float)number(o,"depth",0.95),
+                (float)number(o,"coverage",0.8),
+                (float)number(o,"phase",1),
+                (float)number(o,"spacing",0.65),
+                (float)number(o,"grainSize",0.55),
+                (float)number(o,"grainLight",1.3),
+                integer(o,"interval",4),
+                integer(o,"shedLife",14),
+                (float)number(o,"inherit",0.18),
+                (float)number(o,"scatter",0.09),
+                (float)number(o,"fall",0.018),
+                (float)number(o,"shedSize",0.42),
+                (float)number(o,"shedLight",0.9));
+        }
+        public boolean shedding() { return shed && shedLight>0; }
+        public boolean grains() { return mixed && grainLight>0; }
+    }
+
     public record Layer(Shape shape, int count, float speed, List<String> colors, int delay,
                         int life, int trail, float drag, float gravity, float size,
                         float tilt, float roll, float jitter, float glowIntensity,
                         float trailBrightness, float afterglowDecay, Split child, Star star, int embers,
-                        boolean hidden, float twinkleRate, float beeRange, float blendTime, float crackleRange) {
-        public Layer { colors = List.copyOf(colors); }
+                        boolean hidden, float twinkleRate, float beeRange, float blendTime, float crackleRange, Curves curves, Accents accents) {
+        public Layer {
+            colors = List.copyOf(colors);
+            if (curves.gradient()!=null && curves.gradient().points().size()!=colors.size())
+                throw new IllegalArgumentException("Expected one gradient point per color");
+        }
 
+        public Accents effects() { return accents==null?Accents.DEFAULT:accents; }
+        public int tailDuration() {
+            return effects().shedding()?Math.max(trail,effects().shedLife()):trail;
+        }
         public int instances() {
             int extras=star==Star.willow && embers>0 ? trail : star==Star.crackle ? 4 : 0;
+            var fx=effects();
+            if (fx.grains() && trailBrightness>0) extras+=trail;
+            if (fx.shedding()) extras+=Math.ceilDiv(Math.min(life,fx.shedLife()),fx.interval());
             return count*(1+trail+extras);
         }
     }
@@ -224,7 +378,7 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
             JsonObject o = entry.getAsJsonObject();
             fields(o,"shape","count","speed","colors","delay","life","trail","drag","gravity",
                 "size","tilt","roll","jitter","glowIntensity","trailBrightness","afterglowDecay","child","star","embers",
-                "hidden","twinkleRate","beeRange","blendTime","crackleRange");
+                "hidden","twinkleRate","beeRange","blendTime","crackleRange","curves","accents");
             if (o.has("hidden") && (!o.get("hidden").isJsonPrimitive() || !o.getAsJsonPrimitive("hidden").isBoolean()))
                 throw new IllegalArgumentException("hidden must be boolean");
             var colors = new ArrayList<String>();
@@ -244,7 +398,9 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
                 (float)number(o,"jitter",.04), (float)number(o,"glowIntensity",1),
                 (float)number(o,"trailBrightness",1), (float)number(o,"afterglowDecay",1), split, star, integer(o,"embers",100),
                 o.has("hidden") && o.get("hidden").getAsBoolean(),(float)number(o,"twinkleRate",1),
-                (float)number(o,"beeRange",1),(float)number(o,"blendTime",.2),(float)number(o,"crackleRange",1)));
+                (float)number(o,"beeRange",1),(float)number(o,"blendTime",.2),(float)number(o,"crackleRange",1),
+                o.has("curves")?Curves.parse(o.getAsJsonObject("curves")):Curves.EMPTY,
+                o.has("accents")?Accents.read(o.getAsJsonObject("accents")):null));
         }
         return result;
     }
