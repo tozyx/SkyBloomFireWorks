@@ -1,5 +1,6 @@
 package com.tozyx.skybloom.compat.recipes;
 
+import com.tozyx.skybloom.client.recipes.RecipeCatalog;
 import com.mojang.logging.LogUtils;
 import com.tozyx.skybloom.client.recipes.RecipeLayout;
 import com.tozyx.skybloom.SkyBloom;
@@ -7,14 +8,11 @@ import com.tozyx.skybloom.client.BundledFireworks;
 import com.tozyx.skybloom.client.editor.DesignLibrary;
 import com.tozyx.skybloom.client.editor.DesignerScreen;
 import com.tozyx.skybloom.client.FireworkExamples;
-import com.tozyx.skybloom.crafting.ShellCost;
 import com.tozyx.skybloom.engine.ShellDesign;
 import com.tozyx.skybloom.gameplay.GameplayView;
 import com.tozyx.skybloom.gameplay.RankRules;
 import com.tozyx.skybloom.gameplay.Research;
 import com.tozyx.skybloom.item.CustomShell;
-import com.tozyx.skybloom.item.SaltItem;
-import com.tozyx.skybloom.item.ShellData;
 import java.io.IOException;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -59,16 +57,8 @@ public record RecipePage(Kind kind, String key, Component name, ShellDesign desi
 
     // Use the actual synchronized results, including components and any server recipe overrides.
     static List<ItemStack> starters() {
-        var connection=Minecraft.getInstance().getConnection();
-        if (connection==null) return List.of();
         var results=new ArrayList<ItemStack>();
-        for (String key:List.of("red_peony","orange_fan","yellow_palm","green_cross",
-                "cyan_cross","blue_ring","purple_ring","white_peony")) {
-            connection.getRecipeManager().byKey(id(key))
-                .map(holder->holder.value().getResultItem(connection.registryAccess()))
-                .filter(stack->stack.is(shellItem()))
-                .ifPresent(stack->results.add(stack.copyWithCount(1)));
-        }
+        RecipeCatalog.starters((key,stack)->results.add(stack.copyWithCount(1)));
         return results;
     }
 
@@ -86,19 +76,16 @@ public record RecipePage(Kind kind, String key, Component name, ShellDesign desi
         for (var example:FireworkExamples.ALL) {
             pages.add(shell(example.flame()?Kind.flames:Kind.stars,example.key(),example.title(),example.design()));
         }
-        pages.add(new RecipePage(Kind.boiling,"salt",text("heat"),null,0,0,
-            List.of(List.of(new ItemStack(Items.WATER_BUCKET)),List.of(new ItemStack(Items.CAMPFIRE),new ItemStack(Items.SOUL_CAMPFIRE))),
-            new ItemStack(BuiltInRegistries.ITEM.get(SaltItem.ID))));
+        var salt=RecipeCatalog.boiling(1);
+        pages.add(new RecipePage(Kind.boiling,"salt",text("heat"),null,0,0,salt.inputs(),salt.output()));
         return List.copyOf(pages);
     }
 
     private static RecipePage shell(Kind kind,String key,Component title,ShellDesign design) {
-        var inputs=new ArrayList<List<ItemStack>>();
-        new ShellCost(design,1).required(ShellCost.BATCH_SIZE).forEach((item,count) ->
-            inputs.add(ShellCost.alternatives(item,count)));
-        var output=CustomShell.create(design,ShellData.of(design),ShellCost.BATCH_SIZE);
+        var display=RecipeCatalog.shell(design,1);
+        var output=display.output();
         return new RecipePage(kind,key,title,design,Research.minimumRank(Research.required(design)),
-            CustomShell.tint(output,1),List.copyOf(inputs),output);
+            CustomShell.tint(output,1),display.inputs(),output);
     }
 
     void open() { DesignerScreen.importRecipe(design); }

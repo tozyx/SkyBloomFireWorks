@@ -21,7 +21,9 @@ public final class LauncherScreen extends AbstractContainerScreen<LauncherMenu> 
     private static final int TILT_X=154,YAW_X=230,DIAL_Y=60,RADIUS=24;
     private Button aim;
     private int dial,previewAngle;
-    private Button fill,minus,plus,order;
+    private Button fill,minus,plus,order,save;
+    private net.minecraft.client.gui.components.EditBox nameField;
+    private String savedName;
 
     public LauncherScreen(LauncherMenu menu,Inventory inv,Component title) {
         super(menu,inv,title);
@@ -44,11 +46,39 @@ public final class LauncherScreen extends AbstractContainerScreen<LauncherMenu> 
             aim=control(tr("launcher.aim"),119,88,76,LauncherMenu.FACE_PLAYER);
             aim.visible=false;
         } else {
+            if (savedName==null) savedName=title.getContents() instanceof net.minecraft.network.chat.contents.PlainTextContents
+                ? title.getString() : "";
+            String draft=nameField==null ? savedName : nameField.getValue();
+            nameField=addRenderableWidget(new net.minecraft.client.gui.components.EditBox(font,leftPos+96,topPos+6,
+                120,16,Component.literal(tr("launcher.name"))));
+            nameField.setMaxLength(LauncherMenu.NAME_LIMIT);
+            nameField.setHint(Component.literal(tr("launcher.name")));
+            nameField.setValue(draft);
+            save=addRenderableWidget(Button.builder(Component.literal(tr("launcher.save")),b->saveName())
+                .bounds(leftPos+219,topPos+6,46,16).build());
             fill=control(tr("launcher.fill"),96,44,169,LauncherMenu.FILL);
             order=control("",96,65,169,LauncherMenu.ORDER);
             minus=step("-",96,-1);
             plus=step("+",247,1);
         }
+    }
+
+    private void saveName() {
+        if (menu.sealed()) return;
+        savedName=nameField.getValue().strip();
+        nameField.setValue(savedName);
+        LauncherMenu.sendRename.accept(new LauncherMenu.Rename(menu.containerId,savedName));
+        setFocused(null);
+    }
+
+    @Override public boolean keyPressed(int key,int scan,int mods) {
+        if (nameField!=null && nameField.isFocused()) {
+            if (key==257 || key==335) { saveName(); return true; }
+            if (key==256) { nameField.setValue(savedName); setFocused(null); return true; }
+            nameField.keyPressed(key,scan,mods);
+            return true;
+        }
+        return super.keyPressed(key,scan,mods);
     }
 
     private Button step(String label,int x,int delta) {
@@ -63,7 +93,7 @@ public final class LauncherScreen extends AbstractContainerScreen<LauncherMenu> 
     }
 
     private boolean overInterval(double x,double y) {
-        return menu.count==LauncherMenu.BOX_SLOTS && menu.order()!=FiringOrder.SALVO
+        return menu.count==LauncherMenu.BOX_SLOTS && !menu.sealed() && menu.order()!=FiringOrder.SALVO
             && x>=leftPos+FIELD_X && x<leftPos+FIELD_X+FIELD_W
             && y>=topPos+FIELD_Y && y<topPos+FIELD_Y+FIELD_H;
     }
@@ -125,12 +155,17 @@ public final class LauncherScreen extends AbstractContainerScreen<LauncherMenu> 
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
         if (aim!=null) aim.visible=menu.adjustable();
         if (menu.count==LauncherMenu.BOX_SLOTS) {
-            fill.active=menu.getSlot(selected).hasItem();
+            boolean editable=!menu.sealed();
+            nameField.setEditable(editable);
+            nameField.active=editable;
+            save.active=editable && !nameField.getValue().equals(savedName);
+            order.active=editable;
+            fill.active=editable && menu.getSlot(selected).hasItem();
             order.setMessage(Component.literal(tr("launcher.order",tr(menu.order().label))));
             boolean timed=menu.order()!=FiringOrder.SALVO;
             if (!timed) dragging=false;
-            minus.active=timed && menu.interval()>FiringOrder.MIN_INTERVAL;
-            plus.active=timed && menu.interval()<FiringOrder.MAX_INTERVAL;
+            minus.active=editable && timed && menu.interval()>FiringOrder.MIN_INTERVAL;
+            plus.active=editable && timed && menu.interval()<FiringOrder.MAX_INTERVAL;
         }
         super.render(g,mx,my,partial);
         renderTooltip(g,mx,my);
@@ -269,7 +304,8 @@ public final class LauncherScreen extends AbstractContainerScreen<LauncherMenu> 
     }
 
     @Override protected void renderLabels(GuiGraphics g,int mx,int my) {
-        g.drawString(font,title,10,9,INK,false);
+        if (menu.count==1) g.drawString(font,title,10,9,INK,false);
+        else label(g,tr(menu.sealed()?"launcher.sealed":"launcher.title"),10,10,80);
         g.drawString(font,playerInventoryTitle,56,125,INK,false);
         var stack=menu.getSlot(selected).getItem();
         String name=stack.isEmpty()?tr("launcher.empty"):stack.getHoverName().getString();
@@ -286,7 +322,7 @@ public final class LauncherScreen extends AbstractContainerScreen<LauncherMenu> 
             label(g,tr("launcher.single"),36,51,226);
             label(g,tr("launcher.adjustable"),36,72,226);
         }
-        String help=menu.count==LauncherMenu.BOX_SLOTS?tr("launcher.box_help"):
+        String help=menu.count==LauncherMenu.BOX_SLOTS?tr(menu.sealed()?"launcher.sealed_help":"launcher.box_help"):
             menu.adjustable()?tr("launcher.aim_help"):tr("launcher.help");
         g.drawString(font,help,(imageWidth-font.width(help))/2,112,INK,false);
     }

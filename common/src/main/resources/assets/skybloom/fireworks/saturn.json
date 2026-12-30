@@ -15,7 +15,10 @@
       "life": 60,
       "trail": 12,
       "gravity": 0.009,
-      "jitter": 0.15
+      "jitter": 0.15,
+      "glowIntensity": 1,
+      "trailBrightness": 0.46,
+      "afterglowDecay": 1.4
     },
     {
       "shape": "ring",
@@ -32,7 +35,10 @@
       "tilt": 30,
       "roll": 22,
       "jitter": 0.008,
-      "size": 0.4
+      "size": 0.4,
+      "glowIntensity": 1,
+      "trailBrightness": 0,
+      "afterglowDecay": 1
     },
     {
       "shape": "ring",
@@ -49,7 +55,10 @@
       "tilt": 30,
       "roll": 22,
       "jitter": 0.005,
-      "size": 0.28
+      "size": 0.28,
+      "glowIntensity": 1,
+      "trailBrightness": 0,
+      "afterglowDecay": 1
     },
     {
       "shape": "sphere",
@@ -61,7 +70,19 @@
       ],
       "delay": 8,
       "life": 40,
-      "trail": 6
+      "trail": 6,
+      "glowIntensity": 0.92,
+      "trailBrightness": 0.12,
+      "afterglowDecay": 1.6
     }
-  ]
+  ],
+  "launch": {
+    "height": 68,
+    "speed": 28.33,
+    "trailBrightness": 0.35
+  },
+  "burstSmoke": {
+    "count": 108,
+    "spread": 0.86
+  }
 }

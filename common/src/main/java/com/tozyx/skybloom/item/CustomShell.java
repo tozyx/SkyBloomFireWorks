@@ -98,8 +98,9 @@ public final class CustomShell extends Item {
             ShellDesign design;
             Map<Item,Integer> materials;
             try {
-                shell = ShellData.parse(json);
-                design=ShellData.design(json);
+                var entry=ShellData.get(json);
+                shell=entry.data;
+                design=entry.design;
                 if (!player.isCreative() && config.research()) {
                     int missing=Research.required(design) & ~Progress.unlocked(player);
                     if (missing!=0) {

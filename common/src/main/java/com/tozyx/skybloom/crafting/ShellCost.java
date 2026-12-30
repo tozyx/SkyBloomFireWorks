@@ -117,10 +117,16 @@ public final class ShellCost {
 
     private int price(int units) { return (int)Math.ceil(units * multiplier); }
 
-    public int limit(Inventory inventory) {
+    public int materialCount() { return perBatch.size(); }
+
+    public int inventoryLimit(Inventory inventory,Map<Item,Integer> stock) {
+        stock.clear();
         int max = 64 / BATCH_SIZE;
-        for (var entry : perBatch.entrySet())
-            max = Math.min(max, affordable(available(inventory,entry.getKey()),entry.getValue(),max));
+        for (var entry : perBatch.entrySet()) {
+            int count=available(inventory,entry.getKey());
+            stock.put(entry.getKey(),count);
+            max=Math.min(max,affordable(count,entry.getValue(),max));
+        }
         return max * BATCH_SIZE;
     }
 

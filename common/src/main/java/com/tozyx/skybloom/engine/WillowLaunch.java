@@ -7,6 +7,7 @@ public final class WillowLaunch implements Effect {
     private static final int TAIL = 22;
     private final Effect payload;
     private final SmokeTrail smoke;
+    private final LiftPath path;
     private final ShellDesign.Flash light;
     private final int tint;
     private final ShellDesign.Launch launch;
@@ -58,14 +59,19 @@ public final class WillowLaunch implements Effect {
         this.payload=payload;
         flight=launch.ticks();
         trailColor=launch.trailColor().equals("auto")?-1:Integer.parseInt(launch.trailColor().substring(1),16);
-        smoke=new SmokeTrail(seed,launch,lift,burst);
-        tailEnd=flight+Math.max(Math.max(lift.duration(),burst.duration()),Math.max(TAIL,light.duration()));
+        path=new LiftPath(launch,seed);
+        smoke=new SmokeTrail(seed,launch,lift,burst,path,payload);
+        tailEnd=flight+Math.max(Math.max(lift.duration(),smoke.burstDuration()),Math.max(TAIL,light.duration()));
+    }
+
+    private int liftCapacity() {
+        return launch.strands()*(launch.trailBrightness()==0 ? 1 : 2+(TAIL+1)*5);
     }
 
     public float height() { return launch.height(); }
     public int forecast(int ahead, Effect.Detail detail) {
         int t=age+ahead-flight;
-        if (t<0) return launch.strands()*(2+(TAIL+1)*5)
+        if (t<0) return liftCapacity()
             +(muzzle!=null && age+ahead<12?Muzzle.POINTS:0);
         if (payload instanceof LayeredBurst layers) return layers.forecast(t,detail);
         if (payload instanceof Willow willow) return willow.forecast(t,detail);
@@ -90,7 +96,7 @@ public final class WillowLaunch implements Effect {
     public int flashTint() { return tint; }
     public boolean breakingNow() { return age==flight; }
     public boolean alive() { return age<tailEnd() || payload.alive(); }
-    public int capacity() { return payload.capacity()+launch.strands()*(2+(TAIL+1)*5)+(muzzle==null?0:Muzzle.POINTS); }
+    public int capacity() { return payload.capacity()+liftCapacity()+(muzzle==null?0:Muzzle.POINTS); }
 
     public void tick(ParticleWorkers workers) {
         if (!alive()) return;
@@ -124,10 +130,10 @@ public final class WillowLaunch implements Effect {
     }
 
     private void emitLift(float time,Sink sink,int sign) {
-        if (time>=flight+TAIL) return;
+        if (time>=flight+TAIL || (time>=flight && launch.trailBrightness()==0)) return;
         float top=launch.position(time);
-        float tx=top*slopeX+sign*launch.offset(time,false);
-        float tz=top*slopeZ+sign*launch.offset(time,true);
+        float tx=top*slopeX+path.offset(time,false,sign);
+        float tz=top*slopeZ+path.offset(time,true,sign);
         if (time<flight) sink.point(tx,top,tz,.38f,0xfff6d4,1);
         float strength=launch.trailBrightness();
         if (strength==0) return;
@@ -135,8 +141,8 @@ public final class WillowLaunch implements Effect {
             float elapsed = time - i;
             float fade = 1 - elapsed / TAIL;
             float bottom = launch.position(i);
-            float bx=bottom*slopeX+sign*launch.offset(i,false);
-            float bz=bottom*slopeZ+sign*launch.offset(i,true);
+            float bx=bottom*slopeX+path.offset(i,false,sign);
+            float bz=bottom*slopeZ+path.offset(i,true,sign);
             int rgb = trailColor>=0 ? trailColor : Palette.GOLD.at(.12f + .86f * (1 - fade));
             if (top > bottom) sink.draw(tx, top, tz, bx, bottom, bz, .125f * fade, rgb, strength * fade * .86f);
             for (int j = 0; j < 4; j++) {

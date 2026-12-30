@@ -257,15 +257,17 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
         }
 
         public Accents effects() { return accents==null?Accents.DEFAULT:accents; }
+        public int visibleTrail() { return trailBrightness>0 ? trail : 0; }
         public int tailDuration() {
-            return effects().shedding()?Math.max(trail,effects().shedLife()):trail;
+            return effects().shedding()?Math.max(visibleTrail(),effects().shedLife()):visibleTrail();
         }
         public int instances() {
-            int extras=star==Star.willow && embers>0 ? trail : star==Star.crackle ? 4 : 0;
+            int segments=visibleTrail();
+            int extras=star==Star.willow && embers>0 ? segments : star==Star.crackle ? 4 : 0;
             var fx=effects();
-            if (fx.grains() && trailBrightness>0) extras+=trail;
+            if (fx.grains()) extras+=segments;
             if (fx.shedding()) extras+=Math.ceilDiv(Math.min(life,fx.shedLife()),fx.interval());
-            return count*(1+trail+extras);
+            return count*(1+segments+extras);
         }
     }
 

@@ -8,25 +8,29 @@
       "star": "bees",
       "count": 96,
       "speed": 1.55,
-      "life": 78,
-      "trail": 6,
+      "life": 48,
+      "trail": 4,
       "size": 0.42,
       "gravity": 0.008,
-      "drag": 0.916,
+      "drag": 0.922,
       "jitter": 0.23,
       "colors": [
         "#FFFBCE",
         "#FFD535",
         "#FF8629"
-      ]
+      ],
+      "glowIntensity": 1.05,
+      "trailBrightness": 0.28,
+      "afterglowDecay": 1.7,
+      "beeRange": 1.12
     },
     {
       "shape": "ring",
       "star": "bees",
       "count": 32,
       "speed": 2.25,
-      "life": 67,
-      "delay": 9,
+      "life": 40,
+      "delay": 6,
       "trail": 5,
       "size": 0.35,
       "gravity": 0.01,
@@ -34,11 +38,22 @@
       "colors": [
         "#FFF1BE",
         "#FF843B"
-      ]
+      ],
+      "glowIntensity": 0.92,
+      "trailBrightness": 0,
+      "afterglowDecay": 1,
+      "beeRange": 0.86,
+      "jitter": 0.22,
+      "drag": 0.926
     }
   ],
   "launch": {
     "height": 58,
-    "speed": 29
+    "speed": 29,
+    "trailBrightness": 0.25
+  },
+  "burstSmoke": {
+    "count": 80,
+    "spread": 0.62
   }
 }

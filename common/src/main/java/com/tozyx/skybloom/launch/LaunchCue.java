@@ -16,12 +16,20 @@ public record LaunchCue(int delayTicks, Vec3 offset, float yaw, int tilt, String
 
     public static LaunchCue slot(boolean box,int index,float yaw,int tilt,String design,int delayTicks) {
         if (index<0 || index>=(box?FiringOrder.SLOTS:1)) throw new IllegalArgumentException();
-        Vec3 offset = box ? new Vec3(hole(index%FiringOrder.SIDE),0,hole(index/FiringOrder.SIDE)) : Vec3.ZERO;
-        return new LaunchCue(delayTicks,offset,yaw,tilt,design);
+        return new LaunchCue(delayTicks,box ? boxOffset(index) : Vec3.ZERO,yaw,tilt,design);
     }
 
-    // Central four holes on each axis of the 8 x 8 texture.
-    public static double hole(int cell) { return (cell-(FiringOrder.SIDE-1)*.5)/8; }
+    // Top UV covers 32 x 32 pixels. The first active hole is centered at (11,9).
+    private static final Vec3[] BOX_OFFSETS=new Vec3[FiringOrder.SLOTS];
+    static {
+        for (int i=0;i<BOX_OFFSETS.length;i++) {
+            int u=11+4*(i%FiringOrder.SIDE);
+            int v=9+4*(i/FiringOrder.SIDE);
+            BOX_OFFSETS[i]=new Vec3((u-16)/32.0,0,(v-16)/32.0);
+        }
+    }
+
+    public static Vec3 boxOffset(int slot) { return BOX_OFFSETS[slot]; }
 
     public void fire(ServerLevel level,Vec3 origin) {
         BloomItem.broadcast.accept(level,new BloomItem.Launch("custom",origin.add(offset),yaw,

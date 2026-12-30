@@ -17,6 +17,9 @@
       "#FFAE32",
       "#EB6220",
       "#782809"
-    ]
+    ],
+    "glowIntensity": 1,
+    "trailBrightness": 1,
+    "afterglowDecay": 1
   }
 }

@@ -10,15 +10,20 @@ import com.tozyx.skybloom.client.editor.DesignLibrary;
 import com.tozyx.skybloom.client.editor.DesignerScreen;
 import com.tozyx.skybloom.client.launch.LauncherScreen;
 import com.tozyx.skybloom.client.launch.BoxCaps;
+import com.tozyx.skybloom.client.render.SparklerRenderer;
+import com.tozyx.skybloom.client.render.ExtraModels;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import com.tozyx.skybloom.launch.LauncherEntity;
 import com.tozyx.skybloom.client.render.Preview;
 import com.tozyx.skybloom.item.BloomItem;
 import com.tozyx.skybloom.crafting.TableMenu;
 import com.tozyx.skybloom.item.CustomShell;
+import com.tozyx.skybloom.client.recipes.RecipeCatalog;
 import com.tozyx.skybloom.item.GuideBook;
 import com.tozyx.skybloom.client.guide.GuideInput;
 import com.tozyx.skybloom.launch.LauncherMenu;
+import com.tozyx.skybloom.launch.LauncherItem;
+import com.tozyx.skybloom.client.launch.LauncherTooltip;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -39,6 +44,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = SkyBloom.ID, value = Dist.CLIENT)
 public final class SkyBloomNeoForgeClient {
     @SubscribeEvent
+    public static void creativeShells(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
+        if (RecipeCatalog.MAIN_TAB.equals(event.getTabKey())) RecipeCatalog.creativeShells(event::accept);
+    }
+
+    @SubscribeEvent
     public static void guideKey(RegisterKeyMappingsEvent event) {
         var key=GuideInput.LOOKUP;
         key.setKeyConflictContext(KeyConflictContext.GUI);
@@ -47,12 +57,22 @@ public final class SkyBloomNeoForgeClient {
     }
 
     @SubscribeEvent
+    public static void tooltipFactories(net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent event) {
+        event.register(LauncherItem.Grid.class,LauncherTooltip::new);
+    }
+
+    @SubscribeEvent
     public static void itemColors(RegisterColorHandlersEvent.Item event) {
         event.register(CustomShell::tint,BuiltInRegistries.ITEM.get(CustomShell.ID));
     }
 
     @SubscribeEvent
-    public static void barrelModels(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional event) {
+    public static void additionalModels(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional event) {
+        event.register(new ModelResourceLocation(SparklerRenderer.WIRE,ModelResourceLocation.STANDALONE_VARIANT));
+        event.register(new ModelResourceLocation(SparklerRenderer.COATING,ModelResourceLocation.STANDALONE_VARIANT));
+        event.register(new ModelResourceLocation(ExtraModels.CRACKER,ModelResourceLocation.STANDALONE_VARIANT));
+        ExtraModels.models(id->net.minecraft.client.Minecraft.getInstance().getModelManager().getModel(
+            new ModelResourceLocation(id,ModelResourceLocation.STANDALONE_VARIANT)));
         event.register(new ModelResourceLocation(BoxCaps.EMPTY,ModelResourceLocation.STANDALONE_VARIANT));
         event.register(new ModelResourceLocation(BoxCaps.LOADED,ModelResourceLocation.STANDALONE_VARIANT));
     }
@@ -78,6 +98,8 @@ public final class SkyBloomNeoForgeClient {
             .registerExtensionPoint(IConfigScreenFactory.class, factory);
         ClientDiagnostics.initialize(!FMLEnvironment.production);
         CustomShell.send = PacketDistributor::sendToServer;
+        LauncherItem.shift=net.minecraft.client.gui.screens.Screen::hasShiftDown;
+        LauncherMenu.sendRename = PacketDistributor::sendToServer;
         GuideBook.open = GuideInput::home;
         BloomItem.openEditor = DesignerScreen::open;
         SkyBloomNeoForge.receive = Preview::receive;

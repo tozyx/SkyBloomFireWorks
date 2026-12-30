@@ -9,6 +9,8 @@ uniform mat4 inverseClip;
 uniform float plane, flash, gainExponent;
 uniform float reflectionBrightness, groundRadius, cloudCos;
 uniform vec3 tint;
+uniform int crackerCount;
+uniform vec4 crackers[4];
 uniform bool modulate;
 
 vec3 reflected(vec3 p, float depth) {
@@ -41,7 +43,20 @@ void main(){
     vec3 normal=cross(dFdx(p),dFdy(p));
     if(d<1.0){
         if (!modulate) result=reflected(p,d);
-        if(flash>0.0){
+        if(crackerCount>0){
+            float peak=0.;
+            vec3 n=normal*inversesqrt(max(1e-18,dot(normal,normal)));
+            if(dot(n,p)>0.) n=-n;
+            for(int i=0;i<crackerCount;i++){
+                vec3 offset=crackers[i].xyz-p;
+                float d2=dot(offset,offset);
+                float fade=max(0.,1.-d2/(groundRadius*groundRadius));
+                float facing=max(0.,dot(n,offset)*inversesqrt(max(.0001,d2)));
+                peak=max(peak,crackers[i].w*fade*fade*(.35+.65*facing));
+            }
+            float surface=hasWater && d < texelFetch(depthtex1,ivec2(gl_FragCoord.xy),0).x ? .28 : 1.;
+            result+=tint*peak*surface*(modulate ? 10. : .045);
+        } else if(flash>0.0){
             vec3 delta=source-p;
             float dist=length(delta);
             vec3 n=normal*inversesqrt(max(1e-18,dot(normal,normal)));

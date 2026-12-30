@@ -68,7 +68,8 @@ class LauncherTest {
         for (int i=0;i<16;i++) {
             var cue=LaunchCue.slot(true,i,90,15,"shell");
             assertTrue(seen.add(cue.offset()));
-            assertTrue(cue.offset().length()<.5);
+            assertEquals(11+4*(i%4),(.5+cue.offset().x)*32);
+            assertEquals(9+4*(i/4),(.5+cue.offset().z)*32);
             assertEquals(i*40,cue.delayTicks());
         }
         assertThrows(IllegalArgumentException.class,()->LaunchCue.slot(true,16,0,0,""));

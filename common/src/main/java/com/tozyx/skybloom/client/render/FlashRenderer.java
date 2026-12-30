@@ -26,7 +26,7 @@ final class FlashRenderer implements AutoCloseable {
         texture = glGenTextures();
     }
 
-    void draw(Matrix4f view, Matrix4f projection, float x, float y, float z, float cloudY, float intensity, int tint, EnvironmentConfig config) {
+    void draw(Matrix4f view, Matrix4f projection, float x, float y, float z, float cloudY, float intensity, int tint, EnvironmentConfig config, CrackerLights local) {
         int oldProgram = glGetInteger(GL_CURRENT_PROGRAM), oldVao = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         int unit = glGetInteger(GL_ACTIVE_TEXTURE);
         glActiveTexture(GL_TEXTURE0);
@@ -52,6 +52,7 @@ final class FlashRenderer implements AutoCloseable {
             }
             glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vp.get(0), vp.get(1), width, height);
             glUseProgram(program);
+            CrackerLights.upload(program,local);
             glBindVertexArray(vao);
             var inv = new Matrix4f(projection).mul(view).invert();
             glUniformMatrix4fv(glGetUniformLocation(program,"inverseClip"), false, inv.get(stack.mallocFloat(16)));
@@ -59,8 +60,8 @@ final class FlashRenderer implements AutoCloseable {
             glUniform1f(glGetUniformLocation(program,"cloudY"), cloudY);
             glUniform1f(glGetUniformLocation(program,"intensity"), intensity);
             glUniform3f(glGetUniformLocation(program,"tint"),((tint>>16)&255)/255f,((tint>>8)&255)/255f,(tint&255)/255f);
-            glUniform1f(glGetUniformLocation(program,"groundRadius"), config.groundLightRadius());
-            glUniform1f(glGetUniformLocation(program,"cloudCos"), config.cloudCos());
+            glUniform1f(glGetUniformLocation(program,"groundRadius"), local==null ? config.groundLightRadius() : local.radius());
+            glUniform1f(glGetUniformLocation(program,"cloudCos"), local==null ? config.cloudCos() : 1f);
             glUniform1i(glGetUniformLocation(program,"sceneDepth"), 0);
             glDisable(GL_DEPTH_TEST);
             glEnable(GL_BLEND);

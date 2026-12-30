@@ -70,7 +70,7 @@ final class PresetLibrary {
     }
 
     ShellDesign.Layer layer(String name) throws IOException {
-        if (!name.startsWith("@")) return layer(path(Kind.LAYER,name));
+        if (!name.startsWith("@")) return parseLayer(read(path(Kind.LAYER,name)));
         String id=name.substring(1);
         if (!LAYERS.contains(id)) throw new IOException(tr("preset.unknown"));
         try (var in=PresetLibrary.class.getResourceAsStream("/assets/"+SkyBloom.ID+"/templates/"+id+".json")) {
@@ -79,33 +79,23 @@ final class PresetLibrary {
         }
     }
 
-    static ShellDesign.Layer layer(Path path) throws IOException {
-        return parseLayer(read(path));
-    }
-
-    private static ShellDesign.Layer parseLayer(JsonObject root) {
+    static ShellDesign.Layer parseLayer(JsonObject root) {
         var layer=root.get("layer");
         if (layer==null || !layer.isJsonObject()) throw new IllegalArgumentException(tr("preset.choose"));
         return ShellDesign.parseLayer(layer.getAsJsonObject());
     }
 
-    ShellDesign.Curve gradient(String name) throws IOException {
-        return name.startsWith("@")?null:gradient(read(path(Kind.COLORS,name)));
-    }
+    record Colors(List<String> stops,ShellDesign.Curve gradient) {}
 
-    static ShellDesign.Curve gradient(JsonObject root) {
-        return root.has("gradient")?ShellDesign.Curve.parse(root.getAsJsonObject("gradient")):null;
-    }
-
-    List<String> colors(String name) throws IOException {
-        if (!name.startsWith("@")) return colors(path(Kind.COLORS,name));
+    Colors colors(String name) throws IOException {
+        if (!name.startsWith("@")) return colors(read(path(Kind.COLORS,name)));
         var colors=COLORS.get(name.substring(1));
         if (colors==null) throw new IOException(tr("preset.unknown_colors"));
-        return colors;
+        return new Colors(colors,null);
     }
 
-    static List<String> colors(Path path) throws IOException {
-        var colors=read(path).getAsJsonArray("colors");
+    static Colors colors(JsonObject root) {
+        var colors=root.getAsJsonArray("colors");
         if (colors==null || colors.size()<2 || colors.size()>16) throw new IllegalArgumentException(tr("preset.length"));
         List<String> list=new ArrayList<>();
         for (var color:colors) {
@@ -113,6 +103,6 @@ final class PresetLibrary {
             if (!hex.matches("#[0-9a-fA-F]{6}")) throw new IllegalArgumentException(tr("preset.hex"));
             list.add(hex);
         }
-        return List.copyOf(list);
+        return new Colors(List.copyOf(list),root.has("gradient")?ShellDesign.Curve.parse(root.getAsJsonObject("gradient")):null);
     }
 }

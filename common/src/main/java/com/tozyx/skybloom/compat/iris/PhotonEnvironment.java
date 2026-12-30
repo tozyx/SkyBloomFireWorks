@@ -2,6 +2,7 @@ package com.tozyx.skybloom.compat.iris;
 
 import com.mojang.logging.LogUtils;
 import com.tozyx.skybloom.client.render.Preview;
+import com.tozyx.skybloom.client.render.CrackerLights;
 import com.tozyx.skybloom.client.render.SparkRenderer;
 import com.tozyx.skybloom.client.config.EnvironmentConfig;
 import net.minecraft.client.Camera;
@@ -94,7 +95,7 @@ public final class PhotonEnvironment implements AutoCloseable {
     private int loc(String name) { return glGetUniformLocation(program,name); }
 
     public void draw(ClientLevel world, Camera camera, Matrix4f view, Matrix4f projection,
-              Vec3 source, float flash, int tint, EnvironmentConfig config, int depth, int width, int height, SparkRenderer renderer, boolean mirrorPass, int lightCount) {
+              Vec3 source, float flash, int tint, EnvironmentConfig config, int depth, int width, int height, SparkRenderer renderer, boolean mirrorPass, int lightCount, CrackerLights local) {
         if (!mirrorPass && flash<=0) return;
         Vec3 eye=camera.getPosition();
         int iris=glGetInteger(GL_CURRENT_PROGRAM), oldUnit=glGetInteger(GL_ACTIVE_TEXTURE);
@@ -173,13 +174,14 @@ public final class PhotonEnvironment implements AutoCloseable {
                 glUniform1i(loc("hasWaves"),inputs.get(0)!=0?1:0);
                 glUniform1i(loc("hasWater"),waterInput && wet ? 1:0);
                 glUniform1i(loc("hasMirror"),reflect?1:0);
+                CrackerLights.upload(program,local);
                 glUniform1f(loc("flash"),flash);
                 glUniform1f(loc("gainExponent"),1f / Math.max(1, lightCount));
                 glUniform3f(loc("tint"),((tint>>16)&255)/255f,((tint>>8)&255)/255f,(tint&255)/255f);
                 glUniform1f(loc("plane"),plane);
                 glUniform1f(loc("reflectionBrightness"),config.reflectionBrightness());
-                glUniform1f(loc("groundRadius"),config.groundLightRadius());
-                glUniform1f(loc("cloudCos"),config.cloudCos());
+                glUniform1f(loc("groundRadius"),local==null ? config.groundLightRadius() : local.radius());
+                glUniform1f(loc("cloudCos"),local==null ? config.cloudCos() : 1f);
                 glUniform3f(loc("eye"),(float)(eye.x-left),(float)eye.y,(float)(eye.z-north));
                 glUniform3f(loc("source"),(float)source.x,(float)source.y,(float)source.z);
                 glUniformMatrix4fv(loc("inverseClip"),false,new Matrix4f(projection).mul(view).invert().get(stack.mallocFloat(16)));

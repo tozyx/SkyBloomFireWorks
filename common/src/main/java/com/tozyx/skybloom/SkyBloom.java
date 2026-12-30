@@ -5,6 +5,8 @@ import com.mojang.logging.LogUtils;
 public final class SkyBloom {
     public static final String ID = "skybloom";
 
+    public static final java.util.List<String> MATERIALS=java.util.List.of("shell_casing","fuse","copper_nugget");
+
     private SkyBloom() {}
 
     public static void init() {

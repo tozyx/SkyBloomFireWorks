@@ -3,23 +3,34 @@ package com.tozyx.skybloom.engine;
 /** Deterministic effects shared by world playback, trail samples and the editor's seek bar. */
 final class StarMotion {
     private static final float[] WAVE=new float[1024];
+    private static final float[] TURNS=new float[4096], REST=new float[4096];
+    private static final float[] KICKS={2.35f,2.03f,1.71f};
     static {
+        for (int i=0;i<TURNS.length;i++) TURNS[i]=SparkAccents.unit(i^0x2a1cb875)*2-1;
+        for (int i=0;i<REST.length;i++)
+            for (int j=0;j<KICKS.length;j++) REST[i]+=TURNS[(i+j*733)&4095]*KICKS[j];
         for (int i=0;i<WAVE.length;i++) WAVE[i]=(float)Math.sin(i*Math.TAU/WAVE.length);
     }
 
     private StarMotion() {}
 
     static float bee(int phase,int tick,float partial,int axis) {
-        int p=Integer.rotateLeft(phase,axis*10);
-        float start=buzz(p,tick);
-        return partial==0?start:start+(buzz(p,tick+1)-start)*partial;
-    }
-
-    private static float buzz(int phase,int t) {
-        // Two rates per axis keep neighboring stars from following the same loop.
-        int a=(phase+t*(23+((phase>>>11)&31)))&1023;
-        int b=((phase>>>16)+t*(63+((phase>>>6)&31)))&1023;
-        return Math.min(1f,t/15f)*(WAVE[a]*2.6f+WAVE[b]*.75f);
+        // Stagger the first turn and stop steering after three short, unequal kicks.
+        int start=3+(phase&7);
+        float time=tick+partial-start;
+        if (time<=0) return 0;
+        int key=(phase^(axis*0x632be5ab))&4095;
+        if (time>=21) return REST[key];
+        float offset=0;
+        for (int i=0;i<KICKS.length;i++) {
+            int length=4+((phase>>>(4+i*3))&3);
+            float u=Math.min(1,time/length);
+            float turn=TURNS[(key+i*733)&4095];
+            offset+=turn*KICKS[i]*u*u*(3-2*u);
+            time-=length;
+            if (time<=0) break;
+        }
+        return offset;
     }
 
     static void crackle(Effect.Sink sink,int phase,float t,int life,float x,float y,float z,

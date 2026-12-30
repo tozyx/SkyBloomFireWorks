@@ -42,6 +42,7 @@ public final class SparkRenderer implements AutoCloseable {
     ParticleWorkers.Timing timing() { return packNanos==0 ? null : frame.timing; }
     String uploadMode() { return stream.mode; }
     int drawRanges() { return frame.ranges; }
+    int frameSparks() { return frame.sparks; }
 
     public static int compile(int type, String file) {
         String source;

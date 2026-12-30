@@ -3,11 +3,23 @@
     {
       "apply": {
         "model": "skybloom:block/firecracker_cord"
+      },
+      "when": {
+        "connected_below": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "skybloom:block/firecracker_cord_joined"
+      },
+      "when": {
+        "connected_below": "true"
       }
     },
     {
       "when": {
-        "step": "0|1"
+        "step": "0|1",
+        "connected_below": "false"
       },
       "apply": {
         "model": "skybloom:block/firecracker_0"
@@ -15,7 +27,17 @@
     },
     {
       "when": {
-        "step": "0|1|2"
+        "step": "0|1",
+        "connected_below": "true"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_0_joined"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2",
+        "connected_below": "false"
       },
       "apply": {
         "model": "skybloom:block/firecracker_1"
@@ -23,7 +45,17 @@
     },
     {
       "when": {
-        "step": "0|1|2|3"
+        "step": "0|1|2",
+        "connected_below": "true"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_1_joined"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3",
+        "connected_below": "false"
       },
       "apply": {
         "model": "skybloom:block/firecracker_2"
@@ -31,7 +63,17 @@
     },
     {
       "when": {
-        "step": "0|1|2|3|4"
+        "step": "0|1|2|3",
+        "connected_below": "true"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_2_joined"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4",
+        "connected_below": "false"
       },
       "apply": {
         "model": "skybloom:block/firecracker_3"
@@ -39,7 +81,17 @@
     },
     {
       "when": {
-        "step": "0|1|2|3|4|5"
+        "step": "0|1|2|3|4",
+        "connected_below": "true"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_3_joined"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5",
+        "connected_below": "false"
       },
       "apply": {
         "model": "skybloom:block/firecracker_4"
@@ -47,7 +99,17 @@
     },
     {
       "when": {
-        "step": "0|1|2|3|4|5|6"
+        "step": "0|1|2|3|4|5",
+        "connected_below": "true"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_4_joined"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6",
+        "connected_below": "false"
       },
       "apply": {
         "model": "skybloom:block/firecracker_5"
@@ -55,7 +117,17 @@
     },
     {
       "when": {
-        "step": "0|1|2|3|4|5|6|7"
+        "step": "0|1|2|3|4|5|6",
+        "connected_below": "true"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_5_joined"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7",
+        "connected_below": "false"
       },
       "apply": {
         "model": "skybloom:block/firecracker_6"
@@ -63,10 +135,29 @@
     },
     {
       "when": {
-        "step": "0|1|2|3|4|5|6|7|8"
+        "step": "0|1|2|3|4|5|6|7",
+        "connected_below": "true"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_6_joined"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7|8",
+        "connected_below": "false"
       },
       "apply": {
         "model": "skybloom:block/firecracker_7"
+      }
+    },
+    {
+      "when": {
+        "step": "0|1|2|3|4|5|6|7|8",
+        "connected_below": "true"
+      },
+      "apply": {
+        "model": "skybloom:block/firecracker_7_joined"
       }
     },
     {

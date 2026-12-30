@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "0": "skybloom:item/firecracker",
+    "particle": "#0"
+  },
+  "elements": [
+    {"from": [5.504, 1.1, 5.952], "to": [7.504, 5.1, 7.952], "rotation": {"axis": "z", "angle": -22.5, "origin": [6.504, 3.1, 6.952]}, "faces": {"north": {"uv": [0, 0, 4, 8], "texture": "#0"}, "east": {"uv": [4, 0, 8, 8], "texture": "#0"}, "south": {"uv": [0, 8, 4, 16], "texture": "#0"}, "west": {"uv": [8, 0, 12, 8], "texture": "#0"}, "up": {"uv": [4, 8, 8, 12], "texture": "#0"}, "down": {"uv": [8, 8, 12, 12], "texture": "#0"}}},
+    {"from": [6.354, 5.1, 6.802], "to": [6.654, 6.35, 7.102], "rotation": {"axis": "z", "angle": -22.5, "origin": [6.504, 3.1, 6.952]}, "faces": {"north": {"uv": [12, 0, 13, 4], "texture": "#0"}, "east": {"uv": [12, 0, 13, 4], "texture": "#0"}, "south": {"uv": [12, 0, 13, 4], "texture": "#0"}, "west": {"uv": [12, 0, 13, 4], "texture": "#0"}, "up": {"uv": [12, 0, 13, 4], "texture": "#0"}, "down": {"uv": [12, 0, 13, 4], "texture": "#0"}}}
+  ]
+}

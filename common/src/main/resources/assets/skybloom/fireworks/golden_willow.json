@@ -21,7 +21,19 @@
         "#FFAE32",
         "#EB6220",
         "#782809"
-      ]
+      ],
+      "glowIntensity": 1,
+      "trailBrightness": 1,
+      "afterglowDecay": 1
     }
-  ]
+  ],
+  "launch": {
+    "height": 68,
+    "speed": 28.33,
+    "trailBrightness": 1
+  },
+  "burstSmoke": {
+    "count": 144,
+    "spread": 1
+  }
 }

@@ -62,10 +62,15 @@ final class RenderWarmup {
 
     void close() {
         cancel();
-        if (thread != null) {
+        // Keep the shared worker pool alive until the warmup task has stopped using it.
+        boolean interrupted=false;
+        while (busy()) {
             try { thread.join(); }
-            catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
+            catch (InterruptedException ex) { interrupted=true; }
         }
+        thread=null;
+        work=null;
+        if (interrupted) Thread.currentThread().interrupt();
     }
 
     private final class Work {

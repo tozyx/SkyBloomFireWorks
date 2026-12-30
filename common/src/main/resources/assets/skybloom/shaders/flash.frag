@@ -5,6 +5,8 @@ uniform vec3 source;
 uniform float intensity;
 uniform float cloudY;
 uniform vec3 tint;
+uniform int crackerCount;
+uniform vec4 crackers[4];
 uniform float groundRadius, cloudCos;
 in vec2 uv;
 out vec4 color;
@@ -16,7 +18,15 @@ void main() {
     vec3 delta = pos - source;
     bool cloud = abs(pos.y - cloudY) < 7.0;
     float falloff = 0.0;
-    if (cloud && cloudCos < 1.0) {
+    if (crackerCount>0) {
+        for (int i=0;i<crackerCount;i++) {
+            vec3 offset=crackers[i].xyz-pos;
+            float fade=max(0.,1.-dot(offset,offset)/(groundRadius*groundRadius));
+            falloff=max(falloff,crackers[i].w*fade*fade);
+        }
+        if (falloff<=0.) discard;
+        cloud=false;
+    } else if (cloud && cloudCos < 1.0) {
         float lobe = smoothstep(cloudCos,1.,dot(normalize(pos),normalize(source)));
         falloff = lobe*lobe;
     } else if (!cloud && groundRadius > 0.0) {

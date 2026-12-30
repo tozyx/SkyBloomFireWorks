@@ -35,10 +35,16 @@
             "size": 0.51,
             "tilt": -32,
             "roll": 30,
-            "gravity": 0.016
+            "gravity": 0.016,
+            "glowIntensity": 1,
+            "trailBrightness": 0.46,
+            "afterglowDecay": 1.4
           }
         ]
-      }
+      },
+      "glowIntensity": 1,
+      "trailBrightness": 0.73,
+      "afterglowDecay": 1.2
     },
     {
       "shape": "sphere",
@@ -51,7 +57,19 @@
       ],
       "life": 50,
       "delay": 7,
-      "trail": 7
+      "trail": 7,
+      "glowIntensity": 0.86,
+      "trailBrightness": 0,
+      "afterglowDecay": 1
     }
-  ]
+  ],
+  "launch": {
+    "height": 68,
+    "speed": 28.33,
+    "trailBrightness": 0.45
+  },
+  "burstSmoke": {
+    "count": 108,
+    "spread": 0.78
+  }
 }

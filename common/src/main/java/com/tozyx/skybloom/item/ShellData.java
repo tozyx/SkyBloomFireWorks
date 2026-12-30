@@ -8,7 +8,7 @@ public record ShellData(String name,String json) {
     private static final com.google.gson.Gson JSON=new com.google.gson.Gson();
     public static final int LIMIT = 16384;
 
-    private static final class Entry {
+    static final class Entry {
         final ShellDesign design;
         final ShellData data;
         DesignProfile profile;
@@ -31,7 +31,7 @@ public record ShellData(String name,String json) {
             }
         };
 
-    private static synchronized Entry get(String json) {
+    static synchronized Entry get(String json) {
         checkSize(json);
         return CACHE.computeIfAbsent(json,key->{
             ShellDesign design=ShellDesign.parse(key);

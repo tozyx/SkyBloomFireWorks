@@ -21,7 +21,10 @@
         "#B5DCFF",
         "#94AFFF",
         "#5869A2"
-      ]
+      ],
+      "glowIntensity": 1,
+      "trailBrightness": 0.78,
+      "afterglowDecay": 1.12
     },
     {
       "shape": "sphere",
@@ -36,11 +39,19 @@
         "#89C6FF",
         "#FFFFFF",
         "#BEDFFF"
-      ]
+      ],
+      "glowIntensity": 1,
+      "trailBrightness": 0,
+      "afterglowDecay": 1
     }
   ],
   "launch": {
     "height": 78,
-    "speed": 29
+    "speed": 29,
+    "trailBrightness": 0.48
+  },
+  "burstSmoke": {
+    "count": 132,
+    "spread": 0.96
   }
 }

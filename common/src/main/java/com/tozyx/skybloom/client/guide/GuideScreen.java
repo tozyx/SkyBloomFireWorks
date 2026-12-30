@@ -337,6 +337,15 @@ final class GuideScreen extends Screen {
     @Override public void onClose() {
         minecraft.setScreen(minecraft.player!=null && minecraft.player.containerMenu==original?parent:null);
     }
-    @Override public void removed() { if (camera!=null) { camera.close(); camera=null; } }
+    @Override public void removed() {
+        hits.clear();
+        article=null;
+        ingredient=null;
+        rotating=false;
+        if (camera!=null) {
+            camera.close();
+            camera=null;
+        }
+    }
     @Override public boolean isPauseScreen() { return false; }
 }

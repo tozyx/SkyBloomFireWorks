@@ -83,9 +83,9 @@ public final class DesignViewport implements Effect, AutoCloseable {
                 emit(0,plot);
             }
         } finally {
-            g.flush();
-            g.disableScissor();
+            burst=null;
+            try { g.flush(); } finally { g.disableScissor(); }
         }
     }
-    public void close() { renderer.close(); }
+    @Override public void close() { burst=null; renderer.close(); }
 }

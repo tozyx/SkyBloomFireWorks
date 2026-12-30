@@ -7,7 +7,6 @@ import java.util.function.Function;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.resources.ResourceLocation;
-import com.tozyx.skybloom.launch.FiringOrder;
 import com.tozyx.skybloom.launch.LaunchCue;
 import com.tozyx.skybloom.launch.LauncherEntity;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -27,6 +26,8 @@ public final class BoxCaps implements BlockEntityRenderer<LauncherEntity> {
         blocks=context.getBlockRenderDispatcher();
     }
 
+    public BakedModel barrelModel(boolean loaded) { return lookup.apply(loaded?LOADED:EMPTY); }
+
     void preview(LauncherEntity entity,int yaw,int tilt,boolean loaded,PoseStack pose,MultiBufferSource buffers) {
         int light=net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
         int overlay=net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
@@ -42,7 +43,7 @@ public final class BoxCaps implements BlockEntityRenderer<LauncherEntity> {
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
             pose.mulPose(Axis.XP.rotationDegrees(tilt));
             pose.translate(-.5,-LauncherEntity.PIVOT,-.5);
-            var model=lookup.apply(loaded?LOADED:EMPTY);
+            var model=barrelModel(loaded);
             blocks.getModelRenderer().renderModel(pose.last(),buffers.getBuffer(RenderType.solid()),
                 entity.getBlockState(),model,1,1,1,light,overlay);
         } finally {
@@ -59,8 +60,9 @@ public final class BoxCaps implements BlockEntityRenderer<LauncherEntity> {
         for (int mask=entity.cappedHoles();mask!=0;mask&=mask-1) {
             int slot=Integer.numberOfTrailingZeros(mask);
             pose.pushPose();
-            pose.translate(.46875+LaunchCue.hole(slot%FiringOrder.SIDE),.746,
-                           .46875+LaunchCue.hole(slot/FiringOrder.SIDE));
+            var offset=LaunchCue.boxOffset(slot);
+            // The cap spans two texels, so its lower corner is one texel before the center.
+            pose.translate(.5+offset.x-1.0/32,.746,.5+offset.z-1.0/32);
             pose.scale(.0625f,.016f,.0625f);
             blocks.renderSingleBlock(Blocks.YELLOW_CONCRETE.defaultBlockState(),pose,buffers,light,overlay);
             pose.popPose();

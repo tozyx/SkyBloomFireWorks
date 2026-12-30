@@ -22,7 +22,7 @@ class PresetLibraryTest {
         assertTrue(java.nio.file.Files.isRegularFile(directory.resolve("palettes/星屑.json")));
         var reopened=new PresetLibrary(root);
         assertEquals(layer,reopened.layer("星屑"));
-        assertEquals(layer.colors(),reopened.colors("星屑"));
+        assertEquals(layer.colors(),reopened.colors("星屑").stops());
         assertThrows(IllegalArgumentException.class,()->library.path(LAYER,"../bad"));
         assertThrows(java.io.IOException.class,()->library.save(LAYER,"星屑",layer,false));
     }
@@ -50,8 +50,8 @@ class PresetLibraryTest {
         var parent=session.design().layers().getFirst();
         assertEquals(parent.count(),parent.child().every());
         var colors=library.colors("@moon");
-        session.applyColors(colors);
-        assertEquals(colors,session.row().layer().colors());
+        session.applyColors(colors.stops(),colors.gradient());
+        assertEquals(colors.stops(),session.row().layer().colors());
         assertEquals(parent.colors(),session.design().layers().getFirst().colors());
     }
 }

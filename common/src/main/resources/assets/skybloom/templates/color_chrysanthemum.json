@@ -15,6 +15,9 @@
       "#FFC537",
       "#39FFC9",
       "#7994FF"
-    ]
+    ],
+    "glowIntensity": 1,
+    "trailBrightness": 0.52,
+    "afterglowDecay": 1.35
   }
 }

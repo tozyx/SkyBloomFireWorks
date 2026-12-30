@@ -6,7 +6,8 @@
     "height": 74,
     "speed": 28,
     "path": "straight",
-    "trailColor": "#FFB8D9"
+    "trailColor": "#FFB8D9",
+    "trailBrightness": 0.22
   },
   "layers": [
     {
@@ -43,10 +44,20 @@
             "delay": 0,
             "gravity": 0.009,
             "jitter": 0.22,
-            "size": 0.38
+            "size": 0.38,
+            "glowIntensity": 1.08,
+            "trailBrightness": 0,
+            "afterglowDecay": 1
           }
         ]
-      }
+      },
+      "glowIntensity": 0.86,
+      "trailBrightness": 0.12,
+      "afterglowDecay": 1.8
     }
-  ]
+  ],
+  "burstSmoke": {
+    "count": 92,
+    "spread": 0.58
+  }
 }

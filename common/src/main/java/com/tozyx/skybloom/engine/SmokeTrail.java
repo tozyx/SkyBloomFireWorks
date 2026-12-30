@@ -6,21 +6,24 @@ import java.util.Random;
 final class SmokeTrail {
     private final float[] birth,dx,dy,dz,radius,life;
     private final ShellDesign.Smoke lift, burst;
-    private final float[] pathX,pathZ;
+    private final float[] pathX,pathY,pathZ;
+    private int lastDelay;
     private final int liftColor,burstColor;
 
     private static int color(String hex) {
         return hex.equals("auto") ? -1 : Integer.parseInt(hex.substring(1),16);
     }
 
-    SmokeTrail(long seed, ShellDesign.Launch launch, ShellDesign.Smoke lift, ShellDesign.Smoke burst) {
+    SmokeTrail(long seed, ShellDesign.Launch launch, ShellDesign.Smoke lift, ShellDesign.Smoke burst,
+               LiftPath path,Effect payload) {
         this.lift=lift;
         this.burst=burst;
         liftColor=color(lift.color());
         burstColor=color(burst.color());
         int total=lift.count()+burst.count();
-        pathX=new float[lift.count()];
-        pathZ=new float[lift.count()];
+        pathX=new float[total];
+        pathY=new float[total];
+        pathZ=new float[total];
         birth=new float[total];
         dx=new float[total]; dy=new float[total]; dz=new float[total];
         radius=new float[total]; life=new float[total];
@@ -33,8 +36,8 @@ final class SmokeTrail {
             birth[i]=up ? i*(float)launch.ticks()/lift.count() : launch.ticks();
             if (up) {
                 int sign=i%launch.strands()==0?1:-1;
-                pathX[i]=sign*launch.offset(birth[i],false);
-                pathZ[i]=sign*launch.offset(birth[i],true);
+                pathX[i]=path.offset(birth[i],false,sign);
+                pathZ[i]=path.offset(birth[i],true,sign);
             }
             Random random=up?liftRandom:burstRandom;
             double angle=random.nextDouble()*Math.TAU;
@@ -45,7 +48,27 @@ final class SmokeTrail {
             radius[i]=(up?random.nextFloat(.8f,1.7f):random.nextFloat(1.4f,4.4f))*smoke.size();
             life[i]=(up?random.nextFloat(40,78)/78f:random.nextFloat(115,155)/155f)*smoke.lifetime();
         }
+        if (burst.duration()>0) {
+            if (payload instanceof LayeredBurst layers) layers.directSmoke(this,burst.count(),burstRandom);
+            else if (payload instanceof Willow willow) willow.directSmoke(this,burst.count(),burstRandom);
+        }
     }
+
+    // Reuse the original spread distribution but orient it along the sampled star.
+    void direct(int puff,int delay,float x,float y,float z,float vx,float vy,float vz) {
+        int i=lift.count()+puff;
+        birth[i]+=delay;
+        lastDelay=Math.max(lastDelay,delay);
+        pathX[i]=x; pathY[i]=y; pathZ[i]=z;
+        float speed=(float)Math.sqrt(vx*vx+vy*vy+vz*vz);
+        float scale=(float)Math.hypot(dx[i],dz[i])/Math.max(1f,speed);
+        dx[i]=vx*scale;
+        dy[i]=vy*scale;
+        dz[i]=vz*scale;
+    }
+
+    void suppressBurst() { java.util.Arrays.fill(life,lift.count(),life.length,0); }
+    int burstDuration() { return lastDelay+burst.duration(); }
 
     int capacity() { return birth.length; }
 
@@ -57,6 +80,7 @@ final class SmokeTrail {
         int density = sink.detail().smoke();
         for (int i=0;i<birth.length;i++) {
             // Stable selection by puff identity, never re-roll per frame.
+            if (life[i]==0) continue;
             if (density<100 && (i*73+37)%100>=density) continue;
             boolean up=i<lift.count();
             var smoke=up?lift:burst;
@@ -67,7 +91,8 @@ final class SmokeTrail {
             float x=dx[i]*spread+age*smoke.drift();
             float y=(up?dy[i]:dy[i]*spread)+age*smoke.rise();
             float z=dz[i]*spread;
-            if (up) { x+=dy[i]*slopeX+pathX[i]; z+=dy[i]*slopeZ+pathZ[i]; }
+            x+=pathX[i]; y+=pathY[i]; z+=pathZ[i];
+            if (up) { x+=dy[i]*slopeX; z+=dy[i]*slopeZ; }
             float size=radius[i]*(.38f+1.15f*(float)Math.sqrt(t));
             float opacity=smoke.opacity()*Math.min(1,age/Math.min(6,life[i]*.25f))*(1-t)*(1-.48f*t);
             int rgb=up?liftColor:burstColor;

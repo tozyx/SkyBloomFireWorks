@@ -392,10 +392,14 @@ public final class FrameLog implements AutoCloseable {
         return String.format(Locale.ROOT,"%.2f",1e9*n/Math.max(1,total));
     }
 
-    @Override public void close() {
+    void releaseTimers() {
         stop();
         for (Timers t : free) glDeleteQueries(t.ids);
         free.clear();
+    }
+
+    @Override public void close() {
+        releaseTimers();
         startup.finish();
         writer.shutdown();
         try {

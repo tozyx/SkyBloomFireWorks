@@ -175,6 +175,8 @@ final class GlInstanceStream implements AutoCloseable, AsyncPacking.Buffers {
     @Override public void close() {
         for (Slot slot : slots) slot.close();
         active = pending = pinned = null;
+        next = 0;
+        if (slots.length>4) slots=java.util.Arrays.copyOf(slots,4);
         if (stream != 0) glDeleteBuffers(stream);
         stream = 0;
         if (staging != null) MemoryUtil.memFree(staging);

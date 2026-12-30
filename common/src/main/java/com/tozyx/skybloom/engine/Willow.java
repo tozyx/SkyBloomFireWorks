@@ -62,7 +62,7 @@ public final class Willow implements Effect {
         this.ox=ox; this.oy=oy; this.oz=oz;
         this.curve=curve;
         count=sx.length;
-        trail=layer==null?39:layer.trail();
+        trail=layer==null?39:layer.visibleTrail();
         ring=trail+2;
         tailFade=new float[trail];
         tailFraction=new float[trail];
@@ -80,6 +80,13 @@ public final class Willow implements Effect {
         vx=layer==null?sx:sx.clone();
         vy=layer==null?sy:sy.clone();
         vz=layer==null?sz:sz.clone();
+    }
+
+    void directSmoke(SmokeTrail smoke,int puffs,Random rng) {
+        for (int j=0;j<puffs;j++) {
+            int i=rng.nextInt(count);
+            smoke.direct(j,0,ox,oy,oz,initialX[i],Math.abs(initialY[i]),initialZ[i]);
+        }
     }
 
     // Monotonic playback advances only missing ticks. Rewind restores immutable initial velocities.

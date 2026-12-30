@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "skybloom:block/launch_tube",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z": {
+      "model": "skybloom:block/launch_tube",
+      "x": 90
+    }
+  }
+}

@@ -8,7 +8,8 @@
     "path": "doubleHelix",
     "radius": 5,
     "turns": 2.5,
-    "trailColor": "#47FFCB"
+    "trailColor": "#47FFCB",
+    "trailBrightness": 0.62
   },
   "layers": [
     {
@@ -21,12 +22,14 @@
         "#698CFF"
       ],
       "life": 68,
-      "trail": 22,
+      "trail": 13,
       "gravity": 0.004,
-      "jitter": 0.015,
+      "jitter": 0.065,
       "size": 0.49,
       "tilt": -24,
-      "trailBrightness": 1.3
+      "trailBrightness": 0.68,
+      "glowIntensity": 1,
+      "afterglowDecay": 1.45
     },
     {
       "shape": "pinwheel",
@@ -38,13 +41,20 @@
         "#F5FFFF"
       ],
       "life": 56,
-      "trail": 17,
+      "trail": 9,
       "delay": 8,
       "gravity": 0.004,
-      "jitter": 0.01,
+      "jitter": 0.08,
       "size": 0.43,
       "tilt": 32,
-      "roll": 15
+      "roll": 15,
+      "glowIntensity": 0.92,
+      "trailBrightness": 0.34,
+      "afterglowDecay": 1.6
     }
-  ]
+  ],
+  "burstSmoke": {
+    "count": 96,
+    "spread": 0.78
+  }
 }

@@ -1,6 +1,5 @@
 package com.tozyx.skybloom.client.editor;
 
-import com.tozyx.skybloom.engine.Palette;
 import com.mojang.logging.LogUtils;
 import com.tozyx.skybloom.client.editor.PresetLibrary.Kind;
 import com.tozyx.skybloom.client.render.Preview;
@@ -40,7 +39,7 @@ public class DesignerScreen extends Screen {
         0x6465ff,0x319fff,0x33edff,0x30efac,0x99eb42,0xffffff};
     private static DesignSession project;
     private static ShellDesign saved;
-    private ShellCost cost;
+    private CraftQuote quote;
     private int costPage;
     private ShellDesign.Casing craftCasing;
     private final DesignSession session;
@@ -63,7 +62,7 @@ public class DesignerScreen extends Screen {
     }
     private final EnumSet<Section> folded=EnumSet.noneOf(Section.class);
     private final PresetLibrary library=new PresetLibrary(Minecraft.getInstance().gameDirectory.toPath());
-    private final Map<String,List<String>> swatchCache=new HashMap<>();
+    private final LibraryBrowser browser=new LibraryBrowser(library);
     private Kind browsing;
     private DesignSession.Placement placement=DesignSession.Placement.AFTER;
     private static final int[] QUANTITIES={4,8,12,16,32,64};
@@ -74,8 +73,7 @@ public class DesignerScreen extends Screen {
     private EditBox edit;
     private String label, notice="", error="", hoverText;
     private Consumer<String> submit;
-    private List<String> files=List.of();
-    private int fileScroll, treeScroll, propScroll, maxProp, mx,my,left,right,top,bottom,barLeft,barRight,barY;
+    private int treeScroll, propScroll, maxProp, mx,my,left,right,top,bottom,barLeft,barRight,barY;
     private boolean playing, orbit, seeking;
     private long clock, noticeUntil;
 
@@ -200,11 +198,9 @@ public class DesignerScreen extends Screen {
         finishTimeEdit(false);
         lanes.clear();
         controls.clear();
-        endStudio(true);
+        dismiss();
+        rails.clear();
         camera.close();
-        hits.clear();
-        dialog=null;
-        edit=null;
         playing=false;
     }
 
@@ -372,16 +368,16 @@ public class DesignerScreen extends Screen {
         if (!quotedCreative && quotedRules.price()>0) {
             if (session.rows().stream().allMatch(row -> row.layer().hidden()))
                 throw new IllegalArgumentException(tr("editor.hidden_all"));
-            cost = new ShellCost(session.design(),quotedRules.price());
-        } else cost = null;
+            quote = new CraftQuote(new ShellCost(session.design(),quotedRules.price()),quotedRules.price());
+        } else quote = null;
         ask(Dialog.CRAFT,tr("editor.batch"),Integer.toString(ShellCost.BATCH_SIZE),raw->{
             if (quoteChanged()) throw new IllegalArgumentException(tr("editor.rules_changed"));
             int quantity;
             try { quantity=Integer.parseInt(raw); }
             catch (NumberFormatException invalid) { throw new IllegalArgumentException(tr("editor.integer")); }
             if (!ShellCost.validQuantity(quantity)) throw new IllegalArgumentException(tr("editor.range"));
-            if (cost != null) {
-                for (var entry : cost.required(quantity).entrySet()) {
+            if (quote != null) {
+                for (var entry : quote.cost.required(quantity).entrySet()) {
                     int missing = entry.getValue() - ShellCost.available(minecraft.player.getInventory(),entry.getKey());
                     if (missing > 0) throw new IllegalArgumentException(Component.translatable(
                         "message.skybloom.missing",entry.getKey().getDescription(),missing).getString());
@@ -608,7 +604,7 @@ public class DesignerScreen extends Screen {
 
     private void accentButton(GuiGraphics g,int x,int y,int w,Field field) {
         boolean flicker=field.key.equals("flicker");
-        var choices=ShellDesign.Flicker.values();
+        var choices=FLICKERS;
         int current=field.value.intValue();
         String mode=flicker?choices[current].name():current==0?"off":"on";
         String prefix=flicker?restricted(Research.TWINKLE.bit()):"";
@@ -889,7 +885,7 @@ public class DesignerScreen extends Screen {
     private void launchProperties(GuiGraphics g,int x,int w) {
         var l=session.design().launch();
         button(g,restricted(Research.path(l.path()))+tr("editor.path")+new String[]{tr("editor.straight"),tr("editor.spiral"),tr("editor.double"),tr("editor.sway")}[l.path().ordinal()]+"  >",x,top+18,w,15,()->{
-            var paths=ShellDesign.Path.values();
+            var paths=PATHS;
             session.changeSection("launch",o->o.addProperty("path",paths[(l.path().ordinal()+1)%paths.length].name()));
             focusPage();
         });
@@ -941,6 +937,14 @@ public class DesignerScreen extends Screen {
         } else button(g,label,x,top+18,w,15,()->{burstSmoke=after;propScroll=0;focusPage();});
     }
 
+    private static final ShellDesign.Flicker[] FLICKERS=ShellDesign.Flicker.values();
+    private static final ShellDesign.Path[] PATHS=ShellDesign.Path.values();
+    private static final Page[] PAGES=Page.values();
+    private static final ShellDesign.Shape[] SHAPE_TYPES=ShellDesign.Shape.values();
+    private static final ShellDesign.Star[] STAR_TYPES=ShellDesign.Star.values();
+    private static final Section[] SECTIONS=Section.values();
+    private static final ShellDesign.Blend[] BLENDS=ShellDesign.Blend.values();
+    private static final DesignSession.Placement[] PLACEMENTS=DesignSession.Placement.values();
     private static final ShellDesign.Casing[] CASINGS = ShellDesign.Casing.values();
     private final ItemStack[] casingIcons = new ItemStack[CASINGS.length];
     private List<ShellDesign.Layer> bandLayers;
@@ -997,7 +1001,7 @@ public class DesignerScreen extends Screen {
         int x=right+6,w=canvasWidth-right-14;
         panel(g,right+1,top,canvasWidth-right-3,bottom-top-2,PAPER,false);
         String[] names={tr("editor.layers"),tr("editor.launch"),tr("editor.smoke"),tr("editor.flash")};
-        for (var item:Page.values()) {
+        for (var item:PAGES) {
             int i=item.ordinal(), a=x+i*w/4;
             tab(g,names[i],a,x+(i+1)*w/4-a-1,page==item,()->{
                 page=item; propScroll=0; focusPage();
@@ -1013,7 +1017,7 @@ public class DesignerScreen extends Screen {
         int shape=layer.shape().ordinal();
         int half=(w-2)/2;
         choice(g,x,half,tr("editor.shape"),tr(SHAPES[shape]),Research.shape(layer.shape()),()->{
-            var next=ShellDesign.Shape.values()[(shape+1)%SHAPES.length];
+            var next=SHAPE_TYPES[(shape+1)%SHAPES.length];
             session.change(o->o.addProperty("shape",next.name()));
             if (next==ShellDesign.Shape.nebula) {
                 folded.remove(Section.NEBULA);
@@ -1022,7 +1026,7 @@ public class DesignerScreen extends Screen {
             changed();
         });
         choice(g,x+half+2,w-half-2,tr("editor.star"),tr(STARS[layer.star().ordinal()]),Research.star(layer.star()),()->{
-            var stars=ShellDesign.Star.values();
+            var stars=STAR_TYPES;
             session.change(o->o.addProperty("star",stars[(layer.star().ordinal()+1)%stars.length].name()));
             folded.remove(Section.STAR);
             propScroll=0;
@@ -1030,7 +1034,7 @@ public class DesignerScreen extends Screen {
         });
         int strip=w-76, y=top+39;
         panel(g,x,y,strip,16,0xff222222,true);
-        paintRamp(g,x+2,y+2,strip-4,12,layer.colors(),layer.curves().gradient());
+        pickerColor.ramp(g,x+2,y+2,strip-4,12,layer.colors(),layer.curves().gradient());
         hit(x,y,strip,16,()->openStudio("gradient"));
         if (mx>=x && mx<x+strip && my>=y && my<y+16) hoverText=tr("editor.fx.gradient");
         button(g,tr("editor.fx.curves"),x+strip+2,y,38,16,()->openStudio("size"));
@@ -1047,7 +1051,7 @@ public class DesignerScreen extends Screen {
         for (int i=0;i<rows && i+propScroll<fields.size();i++) {
             var f=fields.get(i+propScroll);
             int y=start+i*pitch;
-            if (f.key==null) heading(g,x,y,w,Section.values()[f.value.intValue()]);
+            if (f.key==null) heading(g,x,y,w,SECTIONS[f.value.intValue()]);
             else if (f.step.equals("toggle")) accentButton(g,x,y,w,f);
             else numeric(g,x,y,w,f);
         }
@@ -1394,7 +1398,7 @@ public class DesignerScreen extends Screen {
     }
     private CurveDraft draft;
     private String colorDrag;
-    private float hue,saturation,light;
+    private final ColorPicker pickerColor=new ColorPicker();
     private long lastPointClick;
     private double lastPointX,lastPointY;
     private boolean syncingHex;
@@ -1442,7 +1446,7 @@ public class DesignerScreen extends Screen {
         if (draft.gradient()) {
             String hex=draft.colors.get(draft.selected);
             setHex(hex);
-            readHue(hex);
+            pickerColor.read(hex);
         }
         error="";
     }
@@ -1450,19 +1454,12 @@ public class DesignerScreen extends Screen {
         syncingHex=true;
         try { edit.setValue(hex); } finally { syncingHex=false; }
     }
-    private void readHue(String hex) {
-        int rgb=rgb(hex);
-        float[] hsv=java.awt.Color.RGBtoHSB(rgb>>16&255,rgb>>8&255,rgb&255,null);
-        if (hsv[1]>0) hue=hsv[0];
-        saturation=hsv[1];
-        light=hsv[2];
-    }
     private void hexChanged(String raw) {
         if (syncingHex || !picker()) return;
         String hex=raw.startsWith("#")?raw:"#"+raw;
         if (!hex.matches("#[0-9a-fA-F]{6}")) return;
         error="";
-        readHue(hex);
+        pickerColor.read(hex);
         applyHex(hex);
     }
     private void applyHex(String hex) {
@@ -1471,14 +1468,6 @@ public class DesignerScreen extends Screen {
             draft.changed();
         }
     }
-    private void paintRamp(GuiGraphics g,int x,int y,int w,int h,List<String> colors,ShellDesign.Curve curve) {
-        var palette=Palette.from(colors);
-        for (int i=0;i<w;i++) {
-            float t=(float)i/(w-1);
-            g.fill(x+i,y,x+i+1,y+h,0xff000000|palette.at(t,curve));
-        }
-    }
-
     private void studioDrag(double x,double y) {
         int w=studioW()-20;
         double px=x-studioX()-10,py=y-studioY();
@@ -1494,12 +1483,7 @@ public class DesignerScreen extends Screen {
                 draft.move(draft.point().time(),2*(float)Math.clamp((px-start)/(w-start-1),0,1));
             }
             case "sv","hue" -> {
-                if (colorDrag.equals("hue")) hue=(float)Math.clamp((py-70)/59,0,1);
-                else {
-                    saturation=(float)Math.clamp(px/(w-93),0,1);
-                    light=1-(float)Math.clamp((py-70)/59,0,1);
-                }
-                String hex=String.format(Locale.ROOT,"#%06X",java.awt.Color.HSBtoRGB(hue,saturation,light)&0xffffff);
+                String hex=pickerColor.drag(colorDrag.equals("hue"),px,py,w);
                 setHex(hex);
                 applyHex(hex);
                 error="";
@@ -1543,21 +1527,13 @@ public class DesignerScreen extends Screen {
     }
 
     private void hsv(GuiGraphics g,int x,int y,int w,float partial) {
-        int side=w-92;
-        for (int i=0;i<side;i++)
-            g.fillGradient(x+i,y+70,x+i+1,y+130,java.awt.Color.HSBtoRGB(hue,(float)i/(side-1),1),0xff000000);
-        for (int i=0;i<60;i++)
-            g.fill(x+side+4,y+70+i,x+side+17,y+71+i,java.awt.Color.HSBtoRGB(i/59f,1,1));
-        int a=x+Math.round(saturation*(side-1)), b=y+70+Math.round((1-light)*59);
-        g.renderOutline(a-3,b-3,7,7,0xff000000);
-        g.renderOutline(a-2,b-2,5,5,WHITE);
-        g.renderOutline(x+side+3,y+69+Math.round(hue*59),15,3,WHITE);
+        pickerColor.draw(g,x,y,w);
         int r=x+w-70;
-        panel(g,r,y+70,70,13,java.awt.Color.HSBtoRGB(hue,saturation,light),true);
+        panel(g,r,y+70,70,13,pickerColor.rgb(),true);
         edit.render(g,mx,my,partial);
-        text(g,"H "+Math.round(hue*360)+"°",r,y+105,70,INK);
-        text(g,"S "+Math.round(saturation*100)+"%",r,y+114,70,INK);
-        text(g,"V "+Math.round(light*100)+"%",r,y+123,70,INK);
+        text(g,"H "+pickerColor.degrees()+"°",r,y+105,70,INK);
+        text(g,"S "+pickerColor.saturation()+"%",r,y+114,70,INK);
+        text(g,"V "+pickerColor.brightness()+"%",r,y+123,70,INK);
         for (int i=0;i<SWATCHES.length;i++) {
             int col=SWATCHES[i], px=x+w*i/SWATCHES.length, end=x+w*(i+1)/SWATCHES.length;
             panel(g,px,y+136,end-px,12,0xff000000|col,true);
@@ -1595,7 +1571,7 @@ public class DesignerScreen extends Screen {
             String amount=Math.round(pt.value()*100)+"%";
             int mid=gainStart(w);
             if (draft.gradient()) {
-                paintRamp(g,x,y+28,w,14,draft.colors,curve);
+                pickerColor.ramp(g,x,y+28,w,14,draft.colors,curve);
                 studioText(g,tr("editor.fx.position")+"  "+position,x,y+54,mid-4,INK);
                 panel(g,x+mid,y+50,w-mid,15,0xff30323b,true);
                 int fill=Math.round((w-mid-4)*pt.value()/2);
@@ -1638,7 +1614,7 @@ public class DesignerScreen extends Screen {
             button(g,"-",x+18,y+152,17,16,draft.points.size()>2?()->{draft.remove();syncStop();}:null);
             int bw=(w-36)/3;
             button(g,tr("editor.fx."+draft.mode),x+36,y+152,bw-1,16,()->{
-                var modes=ShellDesign.Blend.values();
+                var modes=BLENDS;
                 draft.mode=modes[(draft.mode.ordinal()+1)%modes.length];
                 draft.changed();
             });
@@ -1655,7 +1631,7 @@ public class DesignerScreen extends Screen {
         return switch (dialog) {
             case LIBRARY -> 212;
             case RANK -> 221;
-            case CRAFT -> cost == null ? 143 : 221;
+            case CRAFT -> quote == null ? 143 : 221;
             case IMPORT -> 214;
             case COLOR -> 214;
             default -> 93;
@@ -1668,7 +1644,7 @@ public class DesignerScreen extends Screen {
             edit=new EditBox(font,studioX()+studioW()-80,studioY()+85,70,17,Component.literal(label));
             edit.setMaxLength(7);
             setHex(value);
-            if (value.matches("#?[0-9a-fA-F]{6}")) readHue(value.startsWith("#")?value:"#"+value);
+            if (value.matches("#?[0-9a-fA-F]{6}")) pickerColor.read(value.startsWith("#")?value:"#"+value);
             edit.setResponder(this::hexChanged);
             edit.setFocused(true);
             return;
@@ -1687,19 +1663,27 @@ public class DesignerScreen extends Screen {
         error="";
         createInput(value);
     }
-    private void dismiss() { endStudio(true); dialog=null;edit=null;error="";hits.clear(); }
+    private void dismiss() {
+        endStudio(true);
+        dialog=null;
+        edit=null;
+        submit=null;
+        quote=null;
+        browser.show(List.of());
+        error="";
+        hits.clear();
+    }
     private void browse(Kind kind) {
-        try { files=library.names(kind); }
+        try { browser.show(library.names(kind)); }
         catch (java.io.IOException e) { throw new IllegalArgumentException(tr("editor.read_dir")); }
         browsing=kind;
         placement=DesignSession.Placement.AFTER;
-        swatchCache.clear();
-        fileScroll=0;
         ask(Dialog.LIBRARY,tr("editor.library",tr(kind.label)),"",name->{
             try {
                 if (kind==Kind.LAYER) applyLayer(library.layer(name));
                 else {
-                    session.applyColors(library.colors(name),library.gradient(name));
+                    var palette=library.colors(name);
+                    session.applyColors(palette.stops(),palette.gradient());
                     info(tr("editor.colors_applied"));
                 }
             } catch (java.io.IOException e) { throw new IllegalArgumentException(tr("editor.read_error")); }
@@ -1741,8 +1725,7 @@ public class DesignerScreen extends Screen {
     }
 
     private void importFile() {
-        files=DesignLibrary.imports();
-        fileScroll=0;
+        browser.show(DesignLibrary.imports());
         ask(Dialog.IMPORT,tr("editor.import_title")+DesignLibrary.FIREWORKS.toString().replace(java.io.File.separatorChar, '/'),"",id->{
             try {
                 var design=DesignLibrary.read(id);
@@ -1789,12 +1772,13 @@ public class DesignerScreen extends Screen {
             var root=com.google.gson.JsonParser.parseString(DesignerFiles.readText(path)).getAsJsonObject();
             if (root.has("layer")) {
                 if (dialog!=Dialog.LIBRARY || browsing!=Kind.LAYER) placement=DesignSession.Placement.AFTER;
-                applyLayer(PresetLibrary.layer(path));
+                applyLayer(PresetLibrary.parseLayer(root));
                 dismiss();
                 return;
             }
             if (root.has("colors")) {
-                session.applyColors(PresetLibrary.colors(path),PresetLibrary.gradient(root));
+                var palette=PresetLibrary.colors(root);
+                session.applyColors(palette.stops(),palette.gradient());
                 dismiss();
                 info(tr("editor.keep"));
                 return;
@@ -1814,32 +1798,27 @@ public class DesignerScreen extends Screen {
             return;
         }
         var inventory = minecraft.player.getInventory();
-        var rows = List.copyOf(cost.required(quantity).entrySet());
-        int pages = Math.ceilDiv(rows.size(), 5);
+        var rows = quote.rows(inventory,quantity);
+        int pages = quote.pages();
         text(g,tr("editor.cost"),x+10,y+70,w-140,INK);
-        int max = cost.limit(inventory);
+        int max = quote.maximum();
         button(g,tr("editor.maximum",max),x+w-131,y+65,62,16,
             max > 0 ? () -> edit.setValue(Integer.toString(max)) : null);
         button(g,"<",x+w-65,y+65,15,16,costPage > 0 ? () -> costPage-- : null);
         center(g,(costPage+1)+"/"+pages,x+w-50,y+70,25,INK);
         button(g,">",x+w-25,y+65,15,16,costPage+1 < pages ? () -> costPage++ : null);
-        for (int i=0; i<5 && costPage*5+i<rows.size(); i++) {
-            var row = rows.get(costPage*5+i);
-            int have = ShellCost.available(inventory,row.getKey());
-            int need = row.getValue();
+        for (int i=0; i<CraftQuote.PAGE_SIZE && costPage*CraftQuote.PAGE_SIZE+i<rows.size(); i++) {
+            var row = rows.get(costPage*CraftQuote.PAGE_SIZE+i);
+            int have = row.have();
+            int need = row.need();
             int color = have < need ? 0xff991111 : INK;
             int top = y + 82 + i * 16;
             int nameWidth = (w - 119) / 2;
             if (have < need || i % 2 == 0)
                 g.fill(x+10,top,x+w-10,top+16,have < need ? 0x20aa0000 : 0x10000000);
-            var item = row.getKey();
-            g.renderItem(item.getDefaultInstance(),x+11,top);
-            text(g,item.getDescription().getString(),x+31,top+4,nameWidth,color);
-            var uses = cost.purposes(item);
-            String purpose = uses.stream().map(key -> tr("material."+key) +
-                (uses.size() > 1 && quotedRules.price()==1 ? " ×" + need / uses.size() : ""))
-                .collect(java.util.stream.Collectors.joining(" + "));
-            text(g,purpose,x+35+nameWidth,top+4,nameWidth,0xff384669);
+            g.renderItem(row.icon(),x+11,top);
+            text(g,row.name(),x+31,top+4,nameWidth,color);
+            text(g,row.purpose(),x+35+nameWidth,top+4,nameWidth,0xff384669);
             text(g,have+" / "+need,x+w-80,top+4,70,color);
         }
     }
@@ -1864,40 +1843,37 @@ public class DesignerScreen extends Screen {
                 String amount=Integer.toString(QUANTITIES[i]);
                 button(g,amount,x+10+i*(w-20)/6,y+45,(w-20)/6-2,17,()->edit.setValue(amount));
             }
-            if (cost == null) text(g,tr(quotedCreative?"editor.creative":"editor.free"),x+11,y+71,w-22,INK);
+            if (quote == null) text(g,tr(quotedCreative?"editor.creative":"editor.free"),x+11,y+71,w-22,INK);
             else drawMaterials(g,x,y,w);
             text(g,tr("editor.cancel_batch"),x+11,y+h-57,w-22,INK);
         } else if (dialog==Dialog.LIBRARY) {
             if (browsing==Kind.LAYER) {
                 String[] labels={tr("editor.after_layer"),tr("editor.as_child"),tr("editor.replace")};
-                for (var mode:DesignSession.Placement.values()) {
+                for (var mode:PLACEMENTS) {
                     int i=mode.ordinal();
                     tab(g,labels[i],x+10+i*(w-20)/3,(w-20)/3-2,y+43,placement==mode,()->placement=mode);
                 }
             } else text(g,tr("editor.only_colors"),x+12,y+47,w-24,INK);
-            for (int i=0;i<6 && fileScroll+i<files.size();i++) {
-                String name=files.get(fileScroll+i);
+            for (int i=0;i<6 && browser.offset+i<browser.names.size();i++) {
+                String name=browser.names.get(browser.offset+i);
                 int py=y+62+i*17;
                 int sw=browsing==Kind.COLORS?62:0;
                 button(g,name.startsWith("@")?"@"+tr("preset."+name.substring(1)):name,x+10,py,w-22-sw,16,()->edit.setValue(name));
                 if (sw>0) {
-                    var colors=swatchCache.computeIfAbsent(name,key->{
-                        try { return library.colors(key); }
-                        catch (Exception bad) { return List.of(); }
-                    });
+                    var colors=browser.swatches(name);
                     int px=x+w-11-sw;
-                    for (int k=0;k<colors.size();k++)
-                        g.fill(px+k*60/colors.size(),py+1,px+(k+1)*60/colors.size(),py+15,rgb(colors.get(k)));
+                    for (int k=0;k<colors.length;k++)
+                        g.fill(px+k*60/colors.length,py+1,px+(k+1)*60/colors.length,py+15,colors[k]);
                     hit(px,py,60,16,()->edit.setValue(name));
                 }
             }
-            scrollMark(g,x+w-9,y+62,100,fileScroll,files.size(),6,v->fileScroll=v);
+            scrollMark(g,x+w-9,y+62,100,browser.offset,browser.names.size(),6,v->browser.offset=v);
         } else if (dialog==Dialog.IMPORT) {
-            for(int i=0;i<6 && fileScroll+i<files.size();i++) {
-                String id=files.get(i+fileScroll);
+            for(int i=0;i<6 && browser.offset+i<browser.names.size();i++) {
+                String id=browser.names.get(i+browser.offset);
                 button(g,id.startsWith("@")?"@"+tr("firework."+id.substring(1)):id,x+10,y+45+i*17,w-22,16,()->{edit.setValue(id);accept();});
             }
-            scrollMark(g,x+w-9,y+45,100,fileScroll,files.size(),6,v->fileScroll=v);
+            scrollMark(g,x+w-9,y+45,100,browser.offset,browser.names.size(),6,v->browser.offset=v);
             button(g,tr("editor.held"),x+10,y+149,w-20,16,this::importHeld);
         }
         text(g,error,x+9,y+h-42,w-18,0xff991111);
@@ -2062,9 +2038,9 @@ public class DesignerScreen extends Screen {
             return true;
         }
         int change=dy>0?-1:1;
-        if (dialog==Dialog.CRAFT && cost!=null)
-            costPage=Math.clamp(costPage+change,0,(cost.required(1).size()-1)/5);
-        else if (dialog!=null) fileScroll=Math.clamp(fileScroll+change,0,Math.max(0,files.size()-6));
+        if (dialog==Dialog.CRAFT && quote!=null)
+            costPage=Math.clamp(costPage+change,0,quote.pages()-1);
+        else if (dialog!=null) browser.scroll(change);
         else if (y>=bottom) {
             if (hasControlDown()) zoomTimeline(Math.max(x,barLeft),dy);
             else if (hasShiftDown()) timelineOrigin=Math.clamp(timelineOrigin+change*span()*.2,0,duration()-span());

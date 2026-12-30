@@ -8,6 +8,11 @@ import com.tozyx.skybloom.client.BundledFireworks;
 import com.tozyx.skybloom.client.config.EnvironmentConfig;
 import com.tozyx.skybloom.client.config.PerformanceConfig;
 import com.tozyx.skybloom.engine.Burst;
+import com.tozyx.skybloom.engine.CrackerChain;
+import com.tozyx.skybloom.engine.ContinuousSpray;
+import com.tozyx.skybloom.launch.SprayBlock;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import com.tozyx.skybloom.engine.Effect;
 import com.tozyx.skybloom.engine.EffectBatch;
 import com.tozyx.skybloom.engine.LayeredBurst;
@@ -40,6 +45,7 @@ import static com.tozyx.skybloom.client.UiText.tr;
 /** Shared client playback for commands, the designer and network launches. */
 public final class Preview implements AsyncPacking.Source {
     private static final EffectBatch<Preview> batch = new EffectBatch<>();
+    private static final CrackerLights localLights=new CrackerLights();
     private static final ArrayList<Preview> lights = new ArrayList<>();
     private static ClientLevel level;
     private static long tickNanos, drawNanos;
@@ -59,7 +65,8 @@ public final class Preview implements AsyncPacking.Source {
     private static final java.nio.file.Path settingsFile = Minecraft.getInstance().gameDirectory.toPath()
         .resolve("config/skybloom/performance.json");
     private static PerformanceConfig settings = loadSettings();
-    private static final RenderWarmup warmup = new RenderWarmup(settings.warmup());
+    private static boolean worldLoaded;
+    private static RenderWarmup warmup = new RenderWarmup(settings.warmup());
     private static long lastFrame;
     private static int shaderMode = -1, appliedLevel = -1;
     private static boolean previousActive;
@@ -151,6 +158,7 @@ public final class Preview implements AsyncPacking.Source {
         terrain.reset();
         vanilla = null;
         var mc = Minecraft.getInstance();
+        if (mc.level!=null) worldLoaded=true;
         long now = System.nanoTime();
         if (startupWorld != mc.level) {
             autoTarget.reset(now);
@@ -275,9 +283,9 @@ public final class Preview implements AsyncPacking.Source {
     private static final PhotonEnvironment environment = new PhotonEnvironment();
 
     // Bound full-screen lighting work independently from the number of shells.
-    private static void selectLights(float partial) {
+    private static void selectLights(float partial,Camera camera) {
         lights.clear();
-        if (!settings.flash()) return;
+        if (!settings.flash()) { localLights.collect(batch,camera.getPosition(),partial,0); return; }
         for (Preview item : batch.entries()) {
             if (!(item.burst instanceof WillowLaunch shell)) continue;
             item.energy = shell.flash(partial);
@@ -289,25 +297,27 @@ public final class Preview implements AsyncPacking.Source {
                 if (lights.size() > 4) lights.remove(4);
             }
         }
+        localLights.collect(batch,camera.getPosition(),partial,lights.size()<4 ? config.groundLightRadius() : 0);
     }
 
     private static void illuminatePhoton(Frame f) {
         if (environmentFailed) return;
         var main = Minecraft.getInstance().getMainRenderTarget();
-        selectLights(f.partial);
-        metrics.lights(lights.size());
-        // The reflected buffer already contains every shell. Composite it only once.
-        if (lights.isEmpty()) {
-            if (reflection()==0) return;
-            lights.add(batch.entries().getFirst());
-        }
+        // Reuse the selection made before rendering the casings for this deferred frame.
+        metrics.lights(lights.size()+localLights.size());
+        int passes=lights.size()+(localLights.size()>0 ? 1 : 0);
+        if (passes==0 && reflection()==0) return;
         try {
-            boolean mirror = true;
-            for (Preview item : lights) {
-                int tint = item.burst instanceof WillowLaunch shell ? shell.flashTint() : 0;
-                environment.draw(level, f.camera, f.view, f.projection, item.center.subtract(f.camera.getPosition()),
-                    settings.flash() ? item.energy : 0, tint, config, main.getDepthTextureId(), main.width, main.height, renderer, mirror, lights.size());
-                mirror = false;
+            // The first pass also composites the entire mirror, even without flashes.
+            for (int i=0;i<Math.max(1,passes);i++) {
+                Preview item=i<lights.size() ? lights.get(i) : null;
+                var local=item==null && localLights.size()>0 ? localLights : null;
+                environment.draw(level,f.camera,f.view,f.projection,
+                    item==null ? Vec3.ZERO : item.center.subtract(f.camera.getPosition()),
+                    item!=null ? item.energy : local!=null ? 1 : 0,
+                    item==null ? CrackerLights.TINT : ((WillowLaunch)item.burst).flashTint(),
+                    config,main.getDepthTextureId(),main.width,main.height,renderer,i==0,
+                    local==null ? lights.size() : 1,local);
             }
         } catch (RuntimeException e) {
             environmentFailed = true;
@@ -357,17 +367,19 @@ public final class Preview implements AsyncPacking.Source {
 
     private static void flash(Matrix4f view, Matrix4f projection, Camera camera, float partial) {
         if (lightingFailed || !ready()) return;
-        selectLights(partial);
-        metrics.lights(lights.size());
-        if (lights.isEmpty()) return;
+        if (!ShaderPack.enabled()) selectLights(partial,camera);
+        metrics.lights(lights.size()+localLights.size());
+        if (lights.isEmpty() && localLights.size()==0) return;
         metrics.stamp(FrameLog.ENVIRONMENT);
         float clouds = level.effects().getCloudHeight() - (float) camera.getPosition().y;
         try {
             for (Preview item : lights) {
                 Vec3 delta = item.center.subtract(camera.getPosition());
                 lighting.draw(view, projection, (float) delta.x, (float) delta.y, (float) delta.z, clouds,
-                    item.energy, ((WillowLaunch)item.burst).flashTint(), config);
+                    item.energy, ((WillowLaunch)item.burst).flashTint(), config,null);
             }
+            if (localLights.size()>0)
+                lighting.draw(view,projection,0,0,0,clouds,1,CrackerLights.TINT,config,localLights);
         } catch (RuntimeException failure) {
             lightingFailed = true;
             LogUtils.getLogger().warn("Disabling fireworks lighting", failure);
@@ -395,8 +407,30 @@ public final class Preview implements AsyncPacking.Source {
     public double y() { return center.y; }
     public double z() { return center.z; }
 
+    private static int crackerSounds, spraySounds;
+    private BlockPos sprayOrigin;
+
     @Override public void afterTick() {
         age++;
+        if (burst instanceof ContinuousSpray spray && spray.emitting()) {
+            if (!level.hasChunkAt(sprayOrigin) || (age>2 && !SprayBlock.burning(level.getBlockState(sprayOrigin)))) {
+                spray.stop();
+            } else if (age%14==1 && spraySounds<2 &&
+                    Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(center)<18*18) {
+                spraySounds++;
+                level.playLocalSound(center.x,center.y,center.z,SoundEvents.FIRE_EXTINGUISH,
+                    SoundSource.BLOCKS,spray.soundVolume(),1.45f+(age%5)*.04f,false);
+            }
+        }
+        if (burst instanceof CrackerChain chain && crackerSounds<8) {
+            var level=Minecraft.getInstance().level;
+            if (level!=null) chain.playPops((x,y,z,pitch)->{
+                if (crackerSounds>=8) return;
+                crackerSounds++;
+                level.playLocalSound(center.x+x,center.y+y,center.z+z,SoundEvents.FIREWORK_ROCKET_BLAST,
+                    SoundSource.BLOCKS,.45f,pitch,false);
+            });
+        }
         if (burst instanceof WillowLaunch shell && shell.breakingNow()) {
             double distance = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(center);
             blastDelay = (int) Math.round(distance * 20 / 343);
@@ -407,20 +441,32 @@ public final class Preview implements AsyncPacking.Source {
     }
 
     public static void shutdown() {
-        LauncherEntity.traceLaunches = false;
-        warmup.close();
+        releaseWorld();
         metrics.close();
-        startupWorld = null;
-        recording = null;
+    }
+
+    // Run on the client thread with a current GL context. A paused world still owns its buffers.
+    private static void releaseWorld() {
+        SparklerRenderer.clear();
+        worldLoaded=false;
+        LauncherEntity.traceLaunches=false;
+        warmup.close();
+        metrics.startup.finish();
+        metrics.releaseTimers();
+        lastFrame=0;
+        adaptive.reset();
+        startupWorld=recording=null;
+        shaderMode=-1;
         clear();
+        // SparkRenderer joins the producer before destroying its mapped buffers.
+        renderer.close();
+        renderer.workers=null;
+        if (workers!=null) workers.close();
+        workers=null;
         environment.close();
         PhotonTarget.close();
         terrain.close();
         lighting.close();
-        renderer.close();
-        if (workers != null) workers.close();
-        renderer.workers = null;
-        workers = null;
     }
 
     private Preview(Vec3 center, Effect effect, java.util.function.Supplier<Effect> factory) {
@@ -489,12 +535,74 @@ public final class Preview implements AsyncPacking.Source {
 
     private static int muzzleCount;
 
+    private static void spray(BloomItem.Launch event,ContinuousSpray.Profile profile) {
+        var mc=Minecraft.getInstance();
+        var world=mc.level;
+        if (world==null || mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(event.pad())>96*96) return;
+        BlockPos origin=BlockPos.containing(event.pad());
+        if (!world.hasChunkAt(origin)) return;
+        // Snapshot only the nozzle column. Async workers never read blocks or retain a level.
+        float bottom=-20,top=20;
+        for (int d=1;d<=10;d++) {
+            var pos=origin.above(d);
+            var state=world.getBlockState(pos);
+            var shape=state.getCollisionShape(world,pos);
+            if (!state.getFluidState().isEmpty() || !shape.isEmpty()) {
+                top=d+(state.getFluidState().isEmpty() ? (float)shape.min(Direction.Axis.Y) : 0)-profile.nozzle();
+                break;
+            }
+        }
+        for (int d=1;d<=16;d++) {
+            var pos=origin.below(d);
+            var state=world.getBlockState(pos);
+            var shape=state.getCollisionShape(world,pos);
+            var fluid=state.getFluidState();
+            if (!fluid.isEmpty() || !shape.isEmpty()) {
+                float surface=shape.isEmpty() ? 0 : (float)shape.max(Direction.Axis.Y);
+                if (!fluid.isEmpty()) surface=Math.max(surface,fluid.getHeight(world,pos));
+                bottom=surface-d-profile.nozzle();
+                break;
+            }
+        }
+        var source=new ContinuousSpray.Source(profile,event.seed(),event.yaw()==90,bottom,top);
+        Vec3 nozzle=Vec3.atBottomCenterOf(origin).add(0,profile.nozzle(),0);
+        var item=new Preview(nozzle,new ContinuousSpray(source),()->new ContinuousSpray(source));
+        item.sprayOrigin=origin;
+        start(world,item);
+    }
+
     public static void receive(BloomItem.Launch event) {
         String id = event.preset();
-        if (id.equals("firecracker")) {
+        if (id.equals(ContinuousSpray.VOLCANO.id())) {
+            spray(event,ContinuousSpray.VOLCANO);
+            return;
+        }
+        if (id.equals(ContinuousSpray.WATERFALL.id())) {
+            spray(event,ContinuousSpray.WATERFALL);
+            return;
+        }
+        if (id.equals("firecracker") || id.equals("firecracker_joined")) {
             var mc=Minecraft.getInstance();
             if (mc.level!=null && mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(event.pad())<=96*96) {
-                java.util.function.Supplier<Effect> factory=()->new com.tozyx.skybloom.engine.CrackerChain(event.seed());
+                // Cache only columns crossed by scraps. The plan retains no level reference.
+                var origin=BlockPos.containing(event.pad());
+                var level=mc.level;
+                float[] heights=new float[9*9];
+                java.util.Arrays.fill(heights,Float.NaN);
+                CrackerChain.Ground ground=(x,z)->{
+                    if (Math.abs(x)>4 || Math.abs(z)>4) return Float.NEGATIVE_INFINITY;
+                    int index=(x+4)*9+z+4;
+                    if (!Float.isNaN(heights[index])) return heights[index];
+                    for (int depth=1;depth<=12;depth++) {
+                        var below=origin.offset(x,-depth,z);
+                        var shape=level.getBlockState(below).getCollisionShape(level,below);
+                        if (!shape.isEmpty())
+                            return heights[index]=(float)shape.max(Direction.Axis.Y)-depth;
+                    }
+                    return heights[index]=Float.NEGATIVE_INFINITY;
+                };
+                var plan=new CrackerChain.Plan(event.seed(),id.equals("firecracker_joined"),ground);
+                java.util.function.Supplier<Effect> factory=()->new CrackerChain(plan);
                 start(mc.level,new Preview(event.pad(),factory.get(),factory));
             }
             return;
@@ -570,14 +678,14 @@ public final class Preview implements AsyncPacking.Source {
     }
 
     public static int clear() {
-        launches = blasts = muzzleCount = 0;
+        spraySounds = crackerSounds = launches = blasts = muzzleCount = 0;
         renderer.invalidate();
         forecastDirty=true;
         batch.clear();
         previousActive = false;
         lights.clear();
         level = null;
-        deferred = null;
+        deferred = vanilla = null;
         hdrDrawn = false;
         tickNanos = drawNanos = 0;
         return 1;
@@ -619,8 +727,17 @@ public final class Preview implements AsyncPacking.Source {
     }
 
     public static void tick() {
-        launches = blasts = muzzleCount = 0;
+        spraySounds = crackerSounds = launches = blasts = muzzleCount = 0;
         var mc = Minecraft.getInstance();
+        if (mc.level==null) {
+            if (worldLoaded) {
+                releaseWorld();
+                warmup=new RenderWarmup(settings.warmup());
+            }
+            return;
+        }
+        worldLoaded=true;
+        SparklerRenderer.tick(mc.level);
         if (startupWorld != null && startupWorld != mc.level) {
             metrics.startup.finish();
             startupWorld = null;
@@ -651,6 +768,10 @@ public final class Preview implements AsyncPacking.Source {
 
     public static void render(Matrix4f view, Matrix4f projection, Camera camera, float partial) {
         if (!ready()) return;
+        if (!ShaderPack.shadow()) {
+            if (ShaderPack.enabled() || lightingFailed) selectLights(partial,camera);
+            CrackerRenderer.draw(batch,camera.getPosition(),partial,localLights);
+        }
         if (ShaderPack.enabled()) {
             if (!ShaderPack.shadow()) deferred = new Frame(new Matrix4f(view), new Matrix4f(projection), camera, partial);
             return;

@@ -48,8 +48,58 @@ class StarEffectsTest {
         }
     }
 
+    @Test void crownPuffsStayAboveBreakAndChildSmokeWaitsForSplit() throws Exception {
+        for (String name:List.of("golden_willow","kamuro","silver_crown","stardust")) {
+            var session=new DesignSession(preset(name));
+            session.changeSection("launchSmoke",o->o.addProperty("count",0));
+            var rocket=session.preview();
+            var puffs=new Frame();
+            rocket.smokeAt(rocket.flight()+10,(x,y,z,a,b,c,r,rgb,e)->{
+                if (!name.equals("stardust")) assertTrue(y>=0);
+                puffs.draw(x,y,z,a,b,c,r,rgb,e);
+            });
+            assertTrue(puffs.count>0);
+            if (name.equals("stardust")) {
+                var later=new Frame();
+                rocket.smokeAt(rocket.flight()+25,later);
+                assertTrue(later.count>puffs.count);
+            }
+        }
+    }
+
+    @Test void pinwheelTurnsBrieflyThenCoasts() {
+        var design=ShellDesign.parse("""
+            {"version":1,"name":"turn","layers":[{"shape":"pinwheel","speed":1,
+            "count":16,"colors":["#FFFF00","#FFFFFF"],"gravity":0,"drag":1,
+            "jitter":0,"life":70,"trailBrightness":0}]}
+            """);
+        var burst=new LayeredBurst(design,0);
+        assertEquals(16,burst.capacity());
+        double[] angles=new double[3];
+        for (int i=0;i<3;i++) {
+            var points=new java.util.ArrayList<Double>();
+            burst.sampleAt(i==0 ? 1 : i==1 ? 15 : 60,
+                (x,y,z,a,b,c,r,rgb,e)->points.add(Math.atan2(y,x)));
+            assertEquals(16,points.size());
+            angles[i]=points.getFirst();
+        }
+        double turn=Math.abs(Math.toDegrees(angles[1]-angles[0]));
+        assertTrue(turn>2 && turn<8);
+        assertEquals(angles[1],angles[2],1e-6);
+    }
+
+    @Test void beeSteeringEndsAndKeepsItsOffset() {
+        for (int i=0;i<128;i++) {
+            int key=i*0x9e3779b9;
+            for (int axis=0;axis<3;axis++) {
+                assertEquals(0f,StarMotion.bee(key,0,0,axis));
+                assertEquals(StarMotion.bee(key,31,0,axis),StarMotion.bee(key,70,.5f,axis));
+            }
+        }
+    }
+
     @Test void rewindAndCapacity() throws Exception {
-        for (var name:List.of("golden_willow","kamuro","silver_crown","bees","color_chrysanthemum")) {
+        for (var name:List.of("golden_willow","kamuro","silver_crown","bees","color_chrysanthemum","aurora")) {
             var design=preset(name);
             assertEquals(design,ShellDesign.parse(design.toJson()));
             var burst=new LayeredBurst(design,0);

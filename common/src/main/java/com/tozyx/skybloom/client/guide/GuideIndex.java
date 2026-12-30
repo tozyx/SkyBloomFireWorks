@@ -1,5 +1,6 @@
 package com.tozyx.skybloom.client.guide;
 
+import com.tozyx.skybloom.client.recipes.RecipeCatalog;
 import com.tozyx.skybloom.SkyBloom;
 import com.tozyx.skybloom.client.BundledFireworks;
 import com.tozyx.skybloom.client.FireworkExamples;
@@ -78,17 +79,12 @@ final class GuideIndex {
         article("launchers","firework_box","launch_tube","advanced");
         article("launchers","firecracker","sparkler","fuse");
         article("launchers","sparkler","firecracker");
-        var connection=Minecraft.getInstance().getConnection();
-        for (String key:List.of("red_peony","orange_fan","yellow_palm","green_cross","cyan_cross","blue_ring","purple_ring","white_peony")) {
-            var recipe=recipe(key);
-            if (recipe==null || connection==null) continue;
-            var output=recipe.getResultItem(connection.registryAccess());
-            if (!(output.getItem() instanceof CustomShell)) continue;
+        RecipeCatalog.starters((key,output)->{
             String json=CustomShell.read(output);
             basic.put(json,key);
             add(new Page(key,"basic",output.getHoverName().getString(),tr("basic.body"),key,
                 ()->ShellData.design(json),List.of("launch_tube","firework_table")));
-        }
+        });
         for (String key:BundledFireworks.IDS)
             add(new Page(key,"gallery",Component.translatable("gui.skybloom.firework."+key).getString(),
                 tr(key+".body"),null,()->DesignLibrary.localized(key),List.of("designer","launch_tube")));

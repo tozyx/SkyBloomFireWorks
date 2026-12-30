@@ -1,13 +1,10 @@
 package com.tozyx.skybloom.client.guide;
 
+import com.tozyx.skybloom.client.recipes.RecipeCatalog;
 import com.tozyx.skybloom.client.recipes.BlockPreview;
 import com.tozyx.skybloom.client.recipes.RecipeLayout;
-import com.tozyx.skybloom.crafting.ShellCost;
 import com.tozyx.skybloom.engine.ShellDesign;
 import com.tozyx.skybloom.gameplay.GameplayView;
-import com.tozyx.skybloom.item.CustomShell;
-import com.tozyx.skybloom.item.SaltItem;
-import com.tozyx.skybloom.item.ShellData;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -67,18 +64,14 @@ final class GuideRecipe {
     }
 
     static GuideRecipe table(GuideIndex index,int y,ShellDesign design,double price) {
-        var cost=new ShellCost(design,price==0?1:price).required(ShellCost.BATCH_SIZE);
-        var inputs=new ArrayList<List<ItemStack>>(cost.size());
-        cost.forEach((item,count)->inputs.add(ShellCost.alternatives(item,count)));
+        var display=RecipeCatalog.shell(design,price==0?1:price);
         var station=new ItemStack(BuiltInRegistries.ITEM.get(id("firework_table")));
-        return new GuideRecipe(index,y,inputs,station,CustomShell.create(design,ShellData.of(design),ShellCost.BATCH_SIZE));
+        return new GuideRecipe(index,y,display.inputs(),station,display.output());
     }
 
     static GuideRecipe boiling(GuideIndex index,int y,GameplayView rules) {
-        var inputs=List.of(List.of(new ItemStack(Items.WATER_BUCKET)),
-            List.of(new ItemStack(Items.CAMPFIRE),new ItemStack(Items.SOUL_CAMPFIRE)));
-        return new GuideRecipe(index,y,inputs,new ItemStack(Items.CAULDRON),
-            new ItemStack(BuiltInRegistries.ITEM.get(SaltItem.ID),rules.saltYield()));
+        var display=RecipeCatalog.boiling(rules.saltYield());
+        return new GuideRecipe(index,y,display.inputs(),new ItemStack(Items.CAULDRON),display.output());
     }
 
     String linkAt(double localX,double localY,int available) {

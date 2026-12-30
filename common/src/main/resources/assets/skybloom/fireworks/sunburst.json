@@ -8,7 +8,8 @@
     "path": "spiral",
     "radius": 2.2,
     "turns": 1.5,
-    "trailColor": "#FFB337"
+    "trailColor": "#FFB337",
+    "trailBrightness": 0.75
   },
   "layers": [
     {
@@ -24,7 +25,10 @@
       "trail": 15,
       "gravity": 0.014,
       "jitter": 0.025,
-      "size": 0.43
+      "size": 0.43,
+      "glowIntensity": 1,
+      "trailBrightness": 0.65,
+      "afterglowDecay": 1.25
     },
     {
       "shape": "fountain",
@@ -40,7 +44,14 @@
       "delay": 6,
       "gravity": 0.018,
       "jitter": 0.1,
-      "size": 0.4
+      "size": 0.4,
+      "glowIntensity": 1,
+      "trailBrightness": 0.47,
+      "afterglowDecay": 1.15
     }
-  ]
+  ],
+  "burstSmoke": {
+    "count": 100,
+    "spread": 0.86
+  }
 }

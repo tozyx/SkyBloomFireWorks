@@ -10,6 +10,9 @@ import com.tozyx.skybloom.item.CustomShell;
 import com.tozyx.skybloom.item.GuideBook;
 import com.tozyx.skybloom.item.SparklerItem;
 import com.tozyx.skybloom.launch.FirecrackerBlock;
+import com.tozyx.skybloom.launch.SprayBlock;
+import com.tozyx.skybloom.engine.ContinuousSpray;
+import com.tozyx.skybloom.item.FirecrackerItem;
 import com.tozyx.skybloom.item.SaltItem;
 
 import com.tozyx.skybloom.item.BloomItem;
@@ -31,10 +34,10 @@ import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 
 public final class SkyBloomFabric implements ModInitializer {
-    private static LauncherBlock registerLauncher(String name,LauncherBlock launcher,ArrayList<Item> items) {
+    private static <T extends net.minecraft.world.level.block.Block> T registerBlock(String name,T launcher,ArrayList<Item> items) {
         var id = ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,name);
         var block = Registry.register(BuiltInRegistries.BLOCK,id,launcher);
-        items.add(Registry.register(BuiltInRegistries.ITEM,id,new BlockItem(block,new Item.Properties())));
+        items.add(Registry.register(BuiltInRegistries.ITEM,id,block instanceof LauncherBlock device ? new LauncherItem(device) : new BlockItem(block,new Item.Properties())));
         return block;
     }
 
@@ -60,15 +63,17 @@ public final class SkyBloomFabric implements ModInitializer {
         TableMenu.type = () -> menu;
         var table = Registry.register(BuiltInRegistries.BLOCK,tableId,new FireworkTable());
         var items = new ArrayList<Item>();
+        registerBlock(ContinuousSpray.VOLCANO.id(),new SprayBlock(false),items);
+        registerBlock(ContinuousSpray.WATERFALL.id(),new SprayBlock(true),items);
         var crackerId=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"firecracker");
         var cracker=Registry.register(BuiltInRegistries.BLOCK,crackerId,new FirecrackerBlock());
-        items.add(Registry.register(BuiltInRegistries.ITEM,crackerId,new BlockItem(cracker,new Item.Properties())));
+        items.add(Registry.register(BuiltInRegistries.ITEM,crackerId,new FirecrackerItem(cracker)));
         items.add(Registry.register(BuiltInRegistries.ITEM,
             ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"sparkler"),new SparklerItem()));
         items.add(Registry.register(BuiltInRegistries.ITEM,GuideBook.ID,new GuideBook()));
         items.add(Registry.register(BuiltInRegistries.ITEM,tableId,new BlockItem(table,new Item.Properties())));
         items.add(Registry.register(BuiltInRegistries.ITEM,SaltItem.ID,new SaltItem()));
-        for (String material : java.util.List.of("shell_casing","fuse","copper_nugget"))
+        for (String material : SkyBloom.MATERIALS)
             items.add(Registry.register(BuiltInRegistries.ITEM,ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,material),
                 new Item(new Item.Properties())));
         for (String id : BloomItem.TYPES) {
@@ -77,14 +82,17 @@ public final class SkyBloomFabric implements ModInitializer {
             if (id.equals("designer")) items.add(item);
         }
         Registry.register(BuiltInRegistries.ITEM,CustomShell.ID,new CustomShell());
-        var tube = registerLauncher("launch_tube",new LauncherBlock(false),items);
-        var adjustable = registerLauncher("adjustable_launch_tube",LauncherBlock.adjustableTube(),items);
-        var box = registerLauncher("firework_box",new LauncherBlock(true),items);
+        var tube = registerBlock("launch_tube",new LauncherBlock(false),items);
+        var adjustable = registerBlock("adjustable_launch_tube",LauncherBlock.adjustableTube(),items);
+        var box = registerBlock("firework_box",new LauncherBlock(true),items);
         var type = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"launcher"),
             net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder
                 .create(LauncherEntity::new,tube,adjustable,box).build());
         LauncherEntity.type = ()->type;
+        PayloadTypeRegistry.playC2S().register(LauncherMenu.Rename.TYPE,LauncherMenu.Rename.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(LauncherMenu.Rename.TYPE,
+            (request,context)->context.server().execute(()->request.apply(context.player())));
         PayloadTypeRegistry.playC2S().register(CustomShell.Craft.TYPE,CustomShell.Craft.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CustomShell.Craft.TYPE,
             (request,context)->context.server().execute(()->request.apply(context.player())));

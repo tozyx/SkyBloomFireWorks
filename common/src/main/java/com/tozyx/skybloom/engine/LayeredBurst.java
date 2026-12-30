@@ -47,6 +47,31 @@ public final class LayeredBurst implements Effect {
         }
     }
 
+    // Allocate the existing puff budget once, in proportion to visible star counts.
+    // A crown's small accent layers should not fill the empty space below its canopy.
+    void directSmoke(SmokeTrail smoke,int count,Random rng) {
+        int stars=0,crowns=0;
+        for (Group g:groups) {
+            if (g.layer.hidden()) continue;
+            stars+=g.vx.length;
+            if (g.layer.shape()==ShellDesign.Shape.canopy) crowns+=g.vx.length;
+        }
+        if (stars==0) { smoke.suppressBurst(); return; }
+        boolean crown=crowns*2>=stars;
+        int total=crown ? crowns : stars;
+        int used=0,puff=0;
+        for (Group g:groups) {
+            if (g.layer.hidden() || (crown && g.layer.shape()!=ShellDesign.Shape.canopy)) continue;
+            used+=g.vx.length;
+            int end=(int)Math.round((double)used*count/total);
+            boolean upright=g.layer.shape()==ShellDesign.Shape.canopy && g.layer.tilt()==0 && g.layer.roll()==0;
+            while (puff<end) {
+                int i=rng.nextInt(g.vx.length);
+                smoke.direct(puff++,g.start,g.x,g.y,g.z,g.vx[i],upright ? Math.abs(g.vy[i]) : g.vy[i],g.vz[i]);
+            }
+        }
+    }
+
     private final class Group {
         final ShellDesign.Layer layer;
         final Willow willow;
@@ -71,13 +96,13 @@ public final class LayeredBurst implements Effect {
             this.y = y;
             this.z = z;
             palette = Palette.from(l.colors());
-            tailColors = new int[l.trail()];
-            tailTicks = new int[l.trail()];
+            tailColors = new int[l.visibleTrail()];
+            tailTicks = new int[l.visibleTrail()];
             // Drag and gravity are shared by the whole layer, so only two scalar tables are needed.
             travel = new float[l.life()+1];
             drop = new float[travel.length];
-            tailEnergy = new float[l.trail()];
-            tailWidth = new float[l.trail()];
+            tailEnergy = new float[l.visibleTrail()];
+            tailWidth = new float[l.visibleTrail()];
             float step = 1, gravityStep = 0;
             for (int t = 1; t < travel.length; t++) {
                 travel[t] = travel[t-1] + step;
@@ -85,11 +110,16 @@ public final class LayeredBurst implements Effect {
                 step *= l.drag();
                 gravityStep = gravityStep * l.drag() + l.gravity();
             }
+            long groupSeed=launchSeed+groups.size()*0x9E3779B97F4A7C15L;
+            int keyBase=Long.hashCode(groupSeed);
             if (l.shape()==ShellDesign.Shape.pinwheel) {
                 rotationX=new float[travel.length];
                 rotationY=new float[travel.length];
+                double turn=Math.toRadians(3+4*SparkAccents.unit(keyBase^71))
+                    *(SparkAccents.unit(keyBase^179)<.5f ? -1 : 1);
                 for (int i=0;i<travel.length;i++) {
-                    double angle=Math.PI*1.5*i/l.life();
+                    double u=Math.min(1,i/Math.min(14.0,l.life()*.4));
+                    double angle=turn*(1-(1-u)*(1-u));
                     rotationX[i]=(float)Math.cos(angle);
                     rotationY[i]=(float)Math.sin(angle);
                 }
@@ -100,7 +130,6 @@ public final class LayeredBurst implements Effect {
             var fx=l.effects();
             lives=hanging || (l.shape()==ShellDesign.Shape.nebula && fx.lifeScatter()>0)?new float[n]:null;
             float[] widths=hanging?new float[n]:null;
-            long groupSeed=launchSeed+groups.size()*0x9E3779B97F4A7C15L;
             accents=fx.grains() || fx.shedding() || fx.flicker()!=ShellDesign.Flicker.off?new SparkAccents(l,groupSeed):null;
             var branches=l.shape()==ShellDesign.Shape.canopy?new Random(groupSeed):null;
             phases=l.star()==ShellDesign.Star.bees || l.star()==ShellDesign.Star.crackle?new int[n]:null;
@@ -113,7 +142,9 @@ public final class LayeredBurst implements Effect {
             }
             double tilt = Math.toRadians(l.tilt()), roll = Math.toRadians(l.roll() + rotation);
             for (int i = 0; i < n; i++) {
-                if (phases!=null) phases[i]=(int)((groupSeed+i*0x9E3779B97F4A7C15L)>>>32);
+                int starKey=keyBase+i*0x9e3779b9;
+                if (phases!=null) phases[i]=l.star()==ShellDesign.Star.bees ? starKey^(starKey>>>16)
+                    : (int)((groupSeed+i*0x9E3779B97F4A7C15L)>>>32);
                 if (hanging) { lives[i]=l.life(); widths[i]=l.size()/1.32f; }
                 double angle = i * Math.TAU / n;
                 double a = Math.cos(angle), b = Math.sin(angle), c = 0;
@@ -173,7 +204,18 @@ public final class LayeredBurst implements Effect {
                         a = r * Math.cos(arm);
                         b = r * Math.sin(arm);
                     }
-                    case ring,pinwheel -> { }
+                    case pinwheel -> {
+                        double theta=angle+(SparkAccents.unit(starKey^11)-.5)*Math.min(.23,2.4/n);
+                        double r=.94+.12*SparkAccents.unit(starKey^23);
+                        a=r*Math.cos(theta); b=r*Math.sin(theta);
+                        c=.09*(SparkAccents.unit(starKey^37)-.5);
+                    }
+                    case ring -> { }
+                }
+                if (l.star()==ShellDesign.Star.bees) {
+                    a+=.32*(SparkAccents.unit(starKey^131)-.5);
+                    b+=.32*(SparkAccents.unit(starKey^157)-.5);
+                    c+=.32*(SparkAccents.unit(starKey^191)-.5);
                 }
                 if (branches!=null && tilt==0 && roll==0) {
                     // A free-standing canopy uses world axes, like the original willow.
@@ -253,7 +295,7 @@ public final class LayeredBurst implements Effect {
 
         void emit(float time, Sink sink) {
             float t = time - start;
-            int life = layer.life(), trail = layer.trail();
+            int life = layer.life(), trail = layer.visibleTrail();
             if (layer.hidden() || t<0 || t>=life+layer.tailDuration()) return;
             if (accents!=null && accents.fx.shedding()) shed(t,sink);
             if (t>=life+trail) return;
@@ -273,7 +315,7 @@ public final class LayeredBurst implements Effect {
             float brightness = layer.glowIntensity() * Math.min(1, (life-t)/6)
                 * ShellDesign.Curves.sample(curves.glow(),burn)*ShellDesign.Curves.sample(curves.gradient(),burn);
             // All stars in this group have the same age. Evaluate the curve once per segment.
-            int end = layer.trailBrightness() == 0 ? tick : Math.max(-1, (int)Math.floor(t-trail));
+            int end = trail==0 ? tick : Math.max(-1, (int)Math.floor(t-trail));
             int samples = 0;
             for (int j = tick; j > end; j--) {
                 if (j != end+1 && (tick-j)%step != 0) continue;
@@ -361,9 +403,9 @@ public final class LayeredBurst implements Effect {
                 int releases=Math.min(t+1,l.life())-Math.max(0,t+1-fx.shedLife());
                 if (releases>0) total+=(int)((long)l.count()*releases*detail.embers()/(100*fx.interval()));
             }
-            if (t>=l.life()+l.trail()) continue;
+            if (t>=l.life()+l.visibleTrail()) continue;
             int live=t<l.life() ? 1 : 0;
-            int segments=l.trailBrightness()==0 ? 0 : Math.min(t+1,l.trail())-Math.max(0,t-l.life()+1);
+            int segments=Math.min(t+1,l.visibleTrail())-Math.max(0,t-l.life()+1);
             segments=Math.ceilDiv(segments,detail.trailStep());
             int n=l.count();
             total+=n*(live+segments);

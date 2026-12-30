@@ -33,9 +33,15 @@
           "delay": 0,
           "gravity": 0.009,
           "jitter": 0.22,
-          "size": 0.38
+          "size": 0.38,
+          "glowIntensity": 1.08,
+          "trailBrightness": 0,
+          "afterglowDecay": 1
         }
       ]
-    }
+    },
+    "glowIntensity": 0.86,
+    "trailBrightness": 0.12,
+    "afterglowDecay": 1.8
   }
 }

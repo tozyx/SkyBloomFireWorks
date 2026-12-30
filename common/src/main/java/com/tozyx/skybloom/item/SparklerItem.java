@@ -11,7 +11,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 
 public final class SparklerItem extends Item {
-    public static final int BURN=101;
+    public static final int BURN=com.tozyx.skybloom.engine.SparklerSpray.BURN;
     private static final String START="skybloom_sparkler";
 
     public SparklerItem() { super(new Properties().stacksTo(1)); }

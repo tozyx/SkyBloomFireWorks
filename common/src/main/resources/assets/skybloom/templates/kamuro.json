@@ -18,6 +18,8 @@
       "#FF9A32",
       "#AA4923"
     ],
-    "afterglowDecay": 0.82
+    "afterglowDecay": 0.82,
+    "glowIntensity": 1,
+    "trailBrightness": 0.88
   }
 }
