@@ -17,11 +17,11 @@ class DesignSessionTest {
             assertSame(preview,s.preview());
         }
         s.undo();
-        assertEquals(ShellDesign.Casing.rope,s.design().casing());
+        assertEquals(ShellDesign.Casing.round,s.design().casing());
         s.redo();
         assertSame(burst,s.burst());
         s.metadata("Test",128);
-        assertEquals(ShellDesign.Casing.cylinder,s.design().casing());
+        assertEquals(ShellDesign.Casing.square,s.design().casing());
     }
 
     @Test void nestedChangesAreReversible() {

@@ -18,6 +18,13 @@ import net.minecraft.world.level.block.Blocks;
 
 public final class SparklerRenderer {
     private SparklerRenderer() {}
+    public static final ResourceLocation ICON=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"item/sparkler_icon");
+
+    public static BakedModel inventoryIcon(BakedModel fallback) {
+        var icon=ExtraModels.get(ICON);
+        return icon==null || icon==Minecraft.getInstance().getModelManager().getMissingModel()?fallback:icon;
+    }
+
     public static final ResourceLocation WIRE=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"item/sparkler_wire");
     public static final ResourceLocation COATING=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"item/sparkler_coating");
     private static final SparklerTrail[] trails=new SparklerTrail[32];

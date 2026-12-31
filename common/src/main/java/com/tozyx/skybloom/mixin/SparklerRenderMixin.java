@@ -12,10 +12,18 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ItemRenderer.class)
 abstract class SparklerRenderMixin {
+    // The GUI sprite is independent of the wire and coating UVs used in both hands.
+    @ModifyVariable(method="render",at=@At("HEAD"),argsOnly=true)
+    private BakedModel skybloom$inventoryIcon(BakedModel original,ItemStack stack,ItemDisplayContext context) {
+        return context==ItemDisplayContext.GUI && stack.getItem() instanceof SparklerItem
+            ? SparklerRenderer.inventoryIcon(original) : original;
+    }
+
     @Inject(method="render",at=@At("HEAD"),cancellable=true)
     private void skybloom$sparkler(ItemStack stack,ItemDisplayContext context,boolean left,PoseStack pose,
             MultiBufferSource buffers,int light,int overlay,BakedModel model,CallbackInfo ci) {

@@ -11,9 +11,12 @@ public final class ContinuousSpray implements Effect {
     }
 
     public static final Profile VOLCANO=new Profile("volcano_fountain",160,16,42,.64f,.142f,.030f,
-        .09f,.76f,0xfff5cb,0xff9228);
+        1f/16,8f/16,0xfff5cb,0xff9228);
     public static final Profile WATERFALL=new Profile("firework_waterfall",200,9,36,-.135f,.022f,.013f,
-        1f,.30f,0xfff8db,0xffbb50);
+        1f/16,5f/16,0xfff8db,0xffbb50);
+
+    // Bore centers relative to the block center, along the pipe axis.
+    private static final float[] JETS={-5.5f/16,-2.5f/16,2.5f/16,5.5f/16};
 
     // Random access rather than mutable particle lists. All fountains share the same sample bank.
     private static final int MASK=4095;
@@ -71,7 +74,7 @@ public final class ContinuousSpray implements Effect {
     @Override public int capacity() {
         // Split at 8..13 ticks plus sub-tick jitter, then fade for 7 ticks.
         // At most seven even birth ticks fit in that active window.
-        return 2+p.rate*p.lifetime*2+(volcano ? 7*(FRAGMENTS+1) : 0);
+        return (volcano ? 2 : 2*JETS.length)+p.rate*p.lifetime*2+(volcano ? 7*(FRAGMENTS+1) : 0);
     }
     @Override public int smokeCapacity() { return (SMOKE_LIFE+SMOKE_INTERVAL-1)/SMOKE_INTERVAL; }
 
@@ -101,8 +104,14 @@ public final class ContinuousSpray implements Effect {
         if (age<stop) {
             float power=strength(age);
             float scale=volcano ? .22f+.78f*power : 1;
-            sink.point(0,0,0,.21f*scale,p.cool,.50f*power);
-            sink.point(0,0,0,.085f*scale,p.hot,1.65f*power);
+            if (volcano) {
+                sink.point(0,0,0,.21f*scale,p.cool,.50f*power);
+                sink.point(0,0,0,.085f*scale,p.hot,1.65f*power);
+            } else for (float jet:JETS) {
+                float x=source.alongX ? jet : 0, z=source.alongX ? 0 : jet;
+                sink.point(x,0,z,.095f,p.cool,.50f*power);
+                sink.point(x,0,z,.042f,p.hot,1.65f*power);
+            }
         }
         int rate=Math.max(1,p.rate*sink.detail().embers()/100);
         int step=sink.detail().trailStep();
@@ -131,6 +140,7 @@ public final class ContinuousSpray implements Effect {
                 }
                 if (t>=life) continue;
                 float offset=(noise[(k+2)&MASK]-.5f)*p.width*scale;
+                if (!volcano) offset+=JETS[(tick+j)%JETS.length];
                 float x0=source.alongX ? offset : 0, z0=source.alongX ? 0 : offset;
                 float vx=(2*noise[(k+3)&MASK]-1)*spread;
                 float vz=(2*noise[(k+4)&MASK]-1)*spread;
@@ -206,7 +216,9 @@ public final class ContinuousSpray implements Effect {
             float y=t*(p.speed<0 ? -.021f : .064f);
             if (y<source.bottom || y>source.top) continue;
             float fade=1-t/SMOKE_LIFE;
-            sink.tintedSmoke(.012f*t,y,(noise[(k+1)&MASK]-.5f)*.026f*t,
+            float jet=volcano ? 0 : JETS[(tick/SMOKE_INTERVAL)%JETS.length];
+            sink.tintedSmoke(.012f*t+(source.alongX ? jet : 0),y,
+                (noise[(k+1)&MASK]-.5f)*.026f*t+(source.alongX ? 0 : jet),
                 .12f+.016f*t,0xbbb4a7,(p.speed<0 ? .075f : .18f)*strength(tick)*fade*fade);
         }
     }

@@ -1,5 +1,6 @@
 {
   "parent": "minecraft:block/block",
+  "gui_light": "front",
   "textures": {
     "0": "skybloom:item/sparkler",
     "particle": "#0"
@@ -147,12 +148,17 @@
       "rotation": [
         0,
         0,
-        -40
+        -45
+      ],
+      "translation": [
+        -1.1875,
+        -1.1875,
+        0
       ],
       "scale": [
-        1.4,
-        1.4,
-        1.4
+        1.6,
+        1.6,
+        1.6
       ]
     },
     "firstperson_righthand": {

@@ -18,6 +18,39 @@ class ContinuousSprayTest {
         }
     }
 
+    @Test void waterfallStartsAtTheFourDownwardBoresOnEitherAxis() {
+        assertEquals(5f/16,ContinuousSpray.WATERFALL.nozzle());
+        for (boolean alongX:new boolean[]{true,false}) {
+            var spray=new ContinuousSpray(new ContinuousSpray.Source(ContinuousSpray.WATERFALL,17,alongX,-20,20));
+            var bores=new java.util.HashSet<Integer>();
+            Effect.Sink sink=(x,y,z,ex,ey,ez,size,rgb,energy)->{
+                if (y!=0 || ey>=0) return;
+                assertEquals(0f,alongX ? z : x);
+                float pos=8+16*(alongX ? x : z);
+                bores.add((int)Math.floor(pos));
+            };
+            for (int i=0;i<30;i++) {
+                spray.emit(.9f,sink);
+                spray.tick(null);
+            }
+            assertEquals(java.util.Set.of(2,5,10,13),bores);
+        }
+    }
+
+    @Test void fountainStartsInsideTheHalfBlockVent() {
+        assertEquals(.5f,ContinuousSpray.VOLCANO.nozzle());
+        var spray=new ContinuousSpray(new ContinuousSpray.Source(ContinuousSpray.VOLCANO,17,true,-20,20));
+        for (int i=0;i<40;i++) spray.tick(null);
+        int[] trails={0};
+        spray.emit(.9f,(x,y,z,ex,ey,ez,size,rgb,energy)->{
+            if (y==0 && ey>0) {
+                assertTrue(Math.hypot(x,z)<=.5/16);
+                trails[0]++;
+            }
+        });
+        assertTrue(trails[0]>0);
+    }
+
     @Test void boundedSpraysDrainAndRespectTerrain() {
         for (var profile:new ContinuousSpray.Profile[]{ContinuousSpray.VOLCANO,ContinuousSpray.WATERFALL}) {
             var effect=new ContinuousSpray(new ContinuousSpray.Source(profile,123,true,-3,4));

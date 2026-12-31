@@ -27,7 +27,8 @@ public final class ModelSelection {
 
     private static boolean supported(BlockState state) {
         var b=state.getBlock();
-        return b instanceof LauncherBlock || b instanceof FireworkTable || b instanceof FirecrackerBlock;
+        return b instanceof LauncherBlock || b instanceof FireworkTable || b instanceof FirecrackerBlock
+            || b instanceof SprayBlock;
     }
 
     private static SelectionMesh decode(BakedModel model,BlockState state) {

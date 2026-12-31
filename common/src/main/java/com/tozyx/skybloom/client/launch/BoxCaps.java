@@ -28,7 +28,7 @@ public final class BoxCaps implements BlockEntityRenderer<LauncherEntity> {
 
     public BakedModel barrelModel(boolean loaded) { return lookup.apply(loaded?LOADED:EMPTY); }
 
-    void preview(LauncherEntity entity,int yaw,int tilt,boolean loaded,PoseStack pose,MultiBufferSource buffers) {
+    public void preview(LauncherEntity entity,int yaw,int tilt,boolean loaded,PoseStack pose,MultiBufferSource buffers) {
         int light=net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
         int overlay=net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
         blocks.renderSingleBlock(entity.getBlockState(),pose,buffers,light,overlay);

@@ -30,6 +30,7 @@ final class GuideArticle {
     final List<GuideRecipe> recipes=new ArrayList<>(2);
     final Page page;
     final ItemStack icon;
+    final GuideBlock block;
     final GameplayView rules=GameplayView.client;
     final boolean creative=Minecraft.getInstance().player.isCreative();
     private final Font font=Minecraft.getInstance().font;
@@ -64,7 +65,20 @@ final class GuideArticle {
         }
         icon=design!=null ? CustomShell.icon(design.casing(),FlameColor.bandRgb(design))
             : BuiltInRegistries.ITEM.getOptional(id(page.key())).map(ItemStack::new).orElse(ItemStack.EMPTY);
-        paragraph(page.body(),INK);
+        int size=Math.min(128,Math.min(available/2,width*35/100));
+        block=design==null && size>0 && icon.getItem() instanceof net.minecraft.world.item.BlockItem item
+            ? new GuideBlock(item,page.key(),size) : null;
+        if (block==null) {
+            paragraph(page.body(),INK);
+        } else {
+            var intro=font.split(Component.literal(page.body()),Math.max(1,width-size-14));
+            height=Math.max(0,(size-intro.size()*13)/2);
+            for (var line:intro) {
+                lines.add(new Line(height,line,INK,null));
+                height+=13;
+            }
+            height=Math.max(height,size)+4;
+        }
         if (page.key().equals("ranks")) ranks();
         if (page.key().equals("salt")) salt();
         if (page.recipe()!=null) crafting(page.recipe());

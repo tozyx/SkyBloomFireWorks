@@ -9,7 +9,7 @@ import java.util.Set;
 public record ShellDesign(int version, String name, int seed, List<Layer> layers, Flash flash,
                           Launch launch, Smoke launchSmoke, Smoke burstSmoke, Casing casing) {
     public enum Casing {
-        kraft(0), white(1), black(2), vermilion(3), rope(4), cylinder(5);
+        kraft(0), white(1), black(2), vermilion(3), rope(4), cylinder(5), round(6), square(7);
 
         public final int model;
         Casing(int model) { this.model = model; }

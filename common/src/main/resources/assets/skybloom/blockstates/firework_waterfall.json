@@ -1,13 +1,6 @@
 {
   "variants": {
-    "axis=x": {
-      "model": "skybloom:block/launch_tube",
-      "x": 90,
-      "y": 90
-    },
-    "axis=z": {
-      "model": "skybloom:block/launch_tube",
-      "x": 90
-    }
+    "axis=x": { "model": "skybloom:block/firework_waterfall" },
+    "axis=z": { "model": "skybloom:block/firework_waterfall", "y": 90 }
   }
 }

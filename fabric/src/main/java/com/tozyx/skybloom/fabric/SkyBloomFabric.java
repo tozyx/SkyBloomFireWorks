@@ -30,7 +30,6 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 
 public final class SkyBloomFabric implements ModInitializer {
@@ -40,6 +39,12 @@ public final class SkyBloomFabric implements ModInitializer {
         items.add(Registry.register(BuiltInRegistries.ITEM,id,block instanceof LauncherBlock device ? new LauncherItem(device) : new BlockItem(block,new Item.Properties())));
         return block;
     }
+
+    public static final Item SPARKLER = Registry.register(
+            BuiltInRegistries.ITEM,
+            ResourceLocation.fromNamespaceAndPath(SkyBloom.ID, "sparkler"),
+            new SparklerItem()
+    );
 
     @Override
     public void onInitialize() {
@@ -68,8 +73,7 @@ public final class SkyBloomFabric implements ModInitializer {
         var crackerId=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"firecracker");
         var cracker=Registry.register(BuiltInRegistries.BLOCK,crackerId,new FirecrackerBlock());
         items.add(Registry.register(BuiltInRegistries.ITEM,crackerId,new FirecrackerItem(cracker)));
-        items.add(Registry.register(BuiltInRegistries.ITEM,
-            ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"sparkler"),new SparklerItem()));
+        items.add(SPARKLER);
         items.add(Registry.register(BuiltInRegistries.ITEM,GuideBook.ID,new GuideBook()));
         items.add(Registry.register(BuiltInRegistries.ITEM,tableId,new BlockItem(table,new Item.Properties())));
         items.add(Registry.register(BuiltInRegistries.ITEM,SaltItem.ID,new SaltItem()));
@@ -100,7 +104,7 @@ public final class SkyBloomFabric implements ModInitializer {
             ResourceLocation.fromNamespaceAndPath(SkyBloom.ID, "main"),
             FabricItemGroup.builder()
                 .title(Component.translatable("itemGroup.skybloom.main"))
-                .icon(() -> Items.FIREWORK_ROCKET.getDefaultInstance())
+                .icon(SPARKLER::getDefaultInstance)
                 .displayItems((params, output) -> items.forEach(output::accept))
                 .build());
         PayloadTypeRegistry.playS2C().register(BloomItem.Launch.TYPE, BloomItem.Launch.CODEC);

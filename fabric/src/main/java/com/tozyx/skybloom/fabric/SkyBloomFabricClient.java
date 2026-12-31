@@ -8,6 +8,7 @@ import com.tozyx.skybloom.client.launch.LauncherScreen;
 import com.tozyx.skybloom.client.launch.BoxCaps;
 import com.tozyx.skybloom.client.render.SparklerRenderer;
 import com.tozyx.skybloom.client.render.ExtraModels;
+import com.tozyx.skybloom.client.render.FountainModel;
 import com.tozyx.skybloom.launch.LauncherEntity;
 import com.tozyx.skybloom.client.render.Preview;
 import com.tozyx.skybloom.item.BloomItem;
@@ -34,7 +35,10 @@ public final class SkyBloomFabricClient implements ClientModInitializer {
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(RecipeCatalog.MAIN_TAB)
             .register(entries->RecipeCatalog.creativeShells(entries::accept));
         net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin.register(
-            context->context.addModels(BoxCaps.EMPTY,BoxCaps.LOADED,SparklerRenderer.WIRE,SparklerRenderer.COATING,ExtraModels.CRACKER));
+            context->{
+                context.modifyModelAfterBake().register((model,ctx)->FountainModel.bake(ctx.topLevelId(),model));
+                context.addModels(BoxCaps.EMPTY,BoxCaps.LOADED,SparklerRenderer.ICON,SparklerRenderer.WIRE,SparklerRenderer.COATING,ExtraModels.CRACKER);
+            });
         ExtraModels.models(id->((net.fabricmc.fabric.api.client.model.loading.v1.FabricBakedModelManager)
             net.minecraft.client.Minecraft.getInstance().getModelManager()).getModel(id));
         net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry.register(LauncherEntity.type.get(),

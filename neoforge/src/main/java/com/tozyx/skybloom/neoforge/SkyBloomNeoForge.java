@@ -17,6 +17,9 @@ import com.tozyx.skybloom.item.SaltItem;
 
 import com.tozyx.skybloom.item.BloomItem;
 import com.tozyx.skybloom.launch.*;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.BlockItem;
@@ -31,7 +34,6 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Items;
 
 @Mod(SkyBloom.ID)
 public final class SkyBloomNeoForge {
@@ -44,7 +46,7 @@ public final class SkyBloomNeoForge {
             GameplayConfig.start(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get()));
         events.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
             GameplayCommands.register(event.getDispatcher()));
-        GameplayView.send = (player,view) -> PacketDistributor.sendToPlayer(player,view);
+        GameplayView.send = PacketDistributor::sendToPlayer;
         events.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) Progress.login(player);
         });
@@ -61,7 +63,7 @@ public final class SkyBloomNeoForge {
         var tube = blocks.register("launch_tube",()->new LauncherBlock(false));
         var adjustable = blocks.register("adjustable_launch_tube", LauncherBlock::adjustableTube);
         var box = blocks.register("firework_box",()->new LauncherBlock(true));
-        var table = blocks.register("firework_table",()->new FireworkTable());
+        var table = blocks.register("firework_table", FireworkTable::new);
         items.register("firework_table",()->new BlockItem(table.get(),new Item.Properties()));
         for (String material:SkyBloom.MATERIALS)
             items.register(material,()->new Item(new Item.Properties()));
@@ -72,7 +74,7 @@ public final class SkyBloomNeoForge {
         items.register(ContinuousSpray.WATERFALL.id(),()->new BlockItem(waterfall.get(),new Item.Properties()));
         var cracker=blocks.register("firecracker",FirecrackerBlock::new);
         items.register("firecracker",()->new FirecrackerItem(cracker.get()));
-        items.register("sparkler",SparklerItem::new);
+        var sparkler=items.register("sparkler",SparklerItem::new);
         blocks.register(bus);
         var entities = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,SkyBloom.ID);
         LauncherEntity.type = entities.register("launcher",()->BlockEntityType.Builder.of(
@@ -90,7 +92,7 @@ public final class SkyBloomNeoForge {
             "sparkler",ContinuousSpray.VOLCANO.id(),ContinuousSpray.WATERFALL.id(),"launch_tube","adjustable_launch_tube","firework_box"));
         tabs.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.skybloom.main"))
-            .icon(Items.FIREWORK_ROCKET::getDefaultInstance)
+            .icon(() -> sparkler.get().getDefaultInstance())
             .displayItems((params, output) -> items.getEntries().stream()
                 .filter(entry->visibleItems.contains(entry.getId().getPath()))
                 .forEach(entry -> output.accept(entry.get())))

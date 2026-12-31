@@ -12,6 +12,7 @@ import com.tozyx.skybloom.client.launch.LauncherScreen;
 import com.tozyx.skybloom.client.launch.BoxCaps;
 import com.tozyx.skybloom.client.render.SparklerRenderer;
 import com.tozyx.skybloom.client.render.ExtraModels;
+import com.tozyx.skybloom.client.render.FountainModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import com.tozyx.skybloom.launch.LauncherEntity;
 import com.tozyx.skybloom.client.render.Preview;
@@ -67,7 +68,13 @@ public final class SkyBloomNeoForgeClient {
     }
 
     @SubscribeEvent
+    public static void fountainModel(net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult event) {
+        event.getModels().replaceAll(FountainModel::bake);
+    }
+
+    @SubscribeEvent
     public static void additionalModels(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional event) {
+        event.register(new ModelResourceLocation(SparklerRenderer.ICON,ModelResourceLocation.STANDALONE_VARIANT));
         event.register(new ModelResourceLocation(SparklerRenderer.WIRE,ModelResourceLocation.STANDALONE_VARIANT));
         event.register(new ModelResourceLocation(SparklerRenderer.COATING,ModelResourceLocation.STANDALONE_VARIANT));
         event.register(new ModelResourceLocation(ExtraModels.CRACKER,ModelResourceLocation.STANDALONE_VARIANT));

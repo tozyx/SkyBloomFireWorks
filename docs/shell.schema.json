@@ -11,6 +11,10 @@
     "version": {
       "const": 1
     },
+    "casing": {
+      "enum": ["kraft", "white", "black", "vermilion", "rope", "cylinder", "round", "square"],
+      "default": "kraft"
+    },
     "launch": {
       "type": "object",
       "additionalProperties": false,

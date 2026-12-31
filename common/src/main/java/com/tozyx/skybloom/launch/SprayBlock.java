@@ -38,8 +38,8 @@ public final class SprayBlock extends Block {
             .forGetter((SprayBlock b)->b.waterfall)).apply(instance,SprayBlock::new));
     private static final IntegerProperty PHASE=IntegerProperty.create("phase",0,2);
     private static final VoxelShape VOLCANO=net.minecraft.world.phys.shapes.Shapes.or(
-        box(1,0,1,15,3,15),box(2,3,2,14,5,14),box(3,5,3,13,7,13),
-        box(4,7,4,12,9,12),box(5,9,5,11,11,11),box(6,11,6,10,12,10));
+        box(3.7,0,3.7,12.3,1,12.3),box(4.25,1,4.25,11.75,2,11.75),
+        box(5,2,5,11,4,11),box(6,4,6,10,6,10),box(6.8,6,6.8,9.2,8,9.2));
     private static final VoxelShape X=box(0,5,5,16,11,11), Z=box(5,5,0,11,11,16);
     private final boolean waterfall;
 

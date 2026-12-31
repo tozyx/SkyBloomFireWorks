@@ -77,6 +77,8 @@ final class GuideIndex {
         article("launchers","launch_tube","adjustable_launch_tube","firework_box");
         article("launchers","adjustable_launch_tube","launch_tube","firework_box");
         article("launchers","firework_box","launch_tube","advanced");
+        article("launchers","volcano_fountain","firework_waterfall","firecracker");
+        article("launchers","firework_waterfall","volcano_fountain","firework_box");
         article("launchers","firecracker","sparkler","fuse");
         article("launchers","sparkler","firecracker");
         RecipeCatalog.starters((key,output)->{

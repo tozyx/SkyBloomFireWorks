@@ -233,6 +233,9 @@ final class GuideScreen extends Screen {
                         ()->DesignerScreen.importRecipe(article.design));
                 }
             }
+            if (article.block!=null && scroll<article.block.size) {
+                article.block.draw(g,body+bodyWidth-article.block.size-2,origin);
+            }
             for (var card:article.recipes) {
                 int row=origin+card.y;
                 if (row+card.height<=top || row>=top+available) continue;
