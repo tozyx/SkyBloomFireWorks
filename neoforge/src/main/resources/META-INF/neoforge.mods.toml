@@ -1,6 +1,7 @@
 modLoader="javafml"
 loaderVersion="[4,)"
-license="All Rights Reserved"
+license="GPL-3.0-only"
+issueTrackerURL="https://github.com/tozyx/SkyBloomFireWorks/issues"
 
 [[mixins]]
 config="skybloom.mixins.json"
@@ -12,7 +13,9 @@ config="skybloom.compat.mixins.json"
 modId="skybloom"
 version="${version}"
 displayName="SkyBloomFireWorks"
-description="Custom firework design and preview"
+displayURL="https://github.com/tozyx/SkyBloomFireWorks"
+logoFile="assets/skybloom/logo.png"
+description="Design, preview, craft and launch custom fireworks in Minecraft."
 
 [[dependencies.skybloom]]
 modId="neoforge"

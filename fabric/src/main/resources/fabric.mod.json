@@ -3,8 +3,14 @@
   "id": "skybloom",
   "version": "${version}",
   "name": "SkyBloomFireWorks",
-  "description": "Custom firework design and preview",
-  "license": "All Rights Reserved",
+  "icon": "assets/skybloom/logo.png",
+  "description": "Design, preview, craft and launch custom fireworks in Minecraft.",
+  "license": "GPL-3.0-only",
+  "contact": {
+    "homepage": "https://github.com/tozyx/SkyBloomFireWorks",
+    "sources": "https://github.com/tozyx/SkyBloomFireWorks",
+    "issues": "https://github.com/tozyx/SkyBloomFireWorks/issues"
+  },
   "environment": "*",
   "mixins": ["skybloom.mixins.json", "skybloom.fabric.mixins.json", "skybloom.compat.mixins.json"],
   "entrypoints": {
