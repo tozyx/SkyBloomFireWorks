@@ -89,6 +89,32 @@ class ContinuousSprayTest {
         assertTrue(peak>4);
     }
 
+    @Test void removedFloorDoesNotResurrectExtinguishedWaterfallSparks() {
+        var source=new ContinuousSpray.Source(ContinuousSpray.WATERFALL,12,true,-20,20);
+        var spray=new ContinuousSpray(source);
+        for (int i=0;i<35;i++) spray.tick(null);
+        float[] floors={-.5f,-.5f,-.5f,-.5f};
+        source.update(35,floors,20);
+        java.util.Arrays.fill(floors,-20);
+        var blocked=new Sample();
+        spray.emit(.5f,blocked);
+        assertTrue(blocked.low>=-.5f);
+        for (int i=0;i<4;i++) spray.tick(null);
+        source.update(39,floors,20);
+        var resumed=new Sample();
+        spray.emit(.5f,resumed);
+        assertTrue(resumed.low>=-1);
+        var replay=new ContinuousSpray(source);
+        for (int i=0;i<35;i++) replay.tick(null);
+        var past=new Sample();
+        replay.emit(.5f,past);
+        assertEquals(blocked.hash,past.hash);
+        for (int i=0;i<16;i++) spray.tick(null);
+        var restored=new Sample();
+        spray.emit(.5f,restored);
+        assertTrue(restored.low<-1);
+    }
+
     @Test void brokenEmitterStopsBothProducerAndLateReplayButKeepsTails() {
         var source=new ContinuousSpray.Source(ContinuousSpray.VOLCANO,31,false,-10,10);
         var active=new ContinuousSpray(source);

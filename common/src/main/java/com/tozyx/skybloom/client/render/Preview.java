@@ -255,9 +255,14 @@ public final class Preview implements AsyncPacking.Source {
     }
     private static boolean hudHidden;
     private static int ticks;
-    private static int launches, blasts;
+    private static int launches, nearbyLaunches, blasts, accents;
+    private static final int LAUNCH_SOUND_RANGE=16;
+    private FireworkAudio audio;
+    private boolean box;
     private float energy;
-    private final Vec3 center;
+    private Vec3 center;
+    private long launchSeed;
+    private boolean tracked;
     private final Effect burst;
     private final AsyncPacking.Replay replay;
     private int age;
@@ -389,17 +394,71 @@ public final class Preview implements AsyncPacking.Source {
     }
     private static EnvironmentConfig config;
     private int blastDelay = -1;
+    private double blastDistance;
+    private SoundEvent spraySound;
 
-    private void play(Vec3 source, SoundEvent event, float pitch) {
-        // Avoid stacking dozens of identical samples on the same tick.
-        if (event == SoundEvents.FIREWORK_ROCKET_LAUNCH ? ++launches > 4 : ++blasts > 4) return;
+    private void scheduleBlast() {
+        blastDistance=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(center);
+        blastDelay=(int)Math.round(blastDistance*20/343);
+    }
+
+    private void playLaunch(Vec3 pad) {
+        var mc=Minecraft.getInstance();
+        if (mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(pad)>=LAUNCH_SOUND_RANGE*LAUNCH_SOUND_RANGE
+                || nearbyLaunches>=4) return;
+        var device=box?FireworkAudio.BOX:FireworkAudio.TUBE;
+        var cue=FireworkAudio.available(device)?device:audio.lift;
+        boolean custom=FireworkAudio.available(cue);
+        float volume=custom?.83f/(1+.55f*nearbyLaunches):.95f;
+        nearbyLaunches++;
+        // Keep the real muzzle position so the sound engine attenuates it locally.
+        mc.getSoundManager().play(new SimpleSoundInstance(custom?cue:SoundEvents.FIREWORK_ROCKET_LAUNCH,
+            SoundSource.AMBIENT,volume,custom?audio.pitch:.78f,RandomSource.create(),pad.x,pad.y,pad.z));
+    }
+
+    private void playBlast() {
+        if (++blasts>4) return;
+        var cue=audio.burst(blastDistance,false);
+        if (FireworkAudio.available(cue)) play(center,cue,.94f/(1+.55f*(blasts-1)),audio.burstPitch);
+        else play(center,SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR,.95f,.82f);
+    }
+
+    private void accent(SoundEvent cue) {
+        if (accents>=3 || !FireworkAudio.available(cue)) return;
+        play(center,cue,.68f/(1+.5f*accents++),audio.pitch);
+    }
+
+    private static final java.util.List<SimpleSoundInstance> crackleVoices=new java.util.ArrayList<>(2);
+    private static Preview pendingCrackle;
+    private static int crackleCooldown;
+
+    private static void mixCrackles() {
+        var mc=Minecraft.getInstance();
+        var item=pendingCrackle;
+        pendingCrackle=null;
+        if (!crackleVoices.isEmpty()) crackleVoices.removeIf(sound->!mc.getSoundManager().isActive(sound));
+        if (crackleCooldown>0) {
+            crackleCooldown--;
+            return;
+        }
+        if (item==null || crackleVoices.size()>=2) return;
+        var cue=FireworkAudio.crackle(item.blastDistance);
+        if (!FireworkAudio.available(cue)) return;
+        float gain=crackleVoices.isEmpty()?.18f:.08f;
+        crackleVoices.add(item.play(item.center,cue,gain,item.audio.pitch));
+        crackleCooldown=9;
+    }
+
+    private SimpleSoundInstance play(Vec3 source, SoundEvent event, float volume,float pitch) {
         var mc = Minecraft.getInstance();
         Vec3 listener = mc.gameRenderer.getMainCamera().getPosition();
         Vec3 delta = source.subtract(listener);
         // Preserve bearing without clipping distant fireworks at the vanilla attenuation radius.
         Vec3 pos = listener.add(delta.normalize().scale(Math.min(9, delta.length() * .065)));
-        mc.getSoundManager().play(new SimpleSoundInstance(event, SoundSource.AMBIENT,
-            .95f, pitch, RandomSource.create(), pos.x, pos.y, pos.z));
+        var sound=new SimpleSoundInstance(event, SoundSource.AMBIENT,
+            volume, pitch, RandomSource.create(), pos.x, pos.y, pos.z);
+        mc.getSoundManager().play(sound);
+        return sound;
     }
 
     public Effect effect() { return burst; }
@@ -409,17 +468,22 @@ public final class Preview implements AsyncPacking.Source {
 
     private static int crackerSounds, spraySounds;
     private BlockPos sprayOrigin;
+    private SprayCollision sprayCollision;
 
     @Override public void afterTick() {
         age++;
+        if (sprayCollision!=null && level.hasChunkAt(sprayOrigin)) sprayCollision.refresh(level,age);
         if (burst instanceof ContinuousSpray spray && spray.emitting()) {
             if (!level.hasChunkAt(sprayOrigin) || (age>2 && !SprayBlock.burning(level.getBlockState(sprayOrigin)))) {
                 spray.stop();
+            } else if (FireworkAudio.available(FireworkAudio.SPRAY_LOOP)) {
+                BurnSound.spray(this,center,spray.soundVolume());
             } else if (age%14==1 && spraySounds<2 &&
                     Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(center)<18*18) {
                 spraySounds++;
-                level.playLocalSound(center.x,center.y,center.z,SoundEvents.FIRE_EXTINGUISH,
-                    SoundSource.BLOCKS,spray.soundVolume(),1.45f+(age%5)*.04f,false);
+                boolean custom=FireworkAudio.available(spraySound);
+                level.playLocalSound(center.x,center.y,center.z,custom?spraySound:SoundEvents.FIRE_EXTINGUISH,
+                    SoundSource.BLOCKS,spray.soundVolume()*(custom?2.4f:1),custom?1:1.45f+(age%5)*.04f,false);
             }
         }
         if (burst instanceof CrackerChain chain && crackerSounds<8) {
@@ -427,16 +491,21 @@ public final class Preview implements AsyncPacking.Source {
             if (level!=null) chain.playPops((x,y,z,pitch)->{
                 if (crackerSounds>=8) return;
                 crackerSounds++;
-                level.playLocalSound(center.x+x,center.y+y,center.z+z,SoundEvents.FIREWORK_ROCKET_BLAST,
-                    SoundSource.BLOCKS,.45f,pitch,false);
+                boolean custom=FireworkAudio.available(FireworkAudio.POP);
+                level.playLocalSound(center.x+x,center.y+y,center.z+z,custom?FireworkAudio.POP:SoundEvents.FIREWORK_ROCKET_BLAST,
+                    SoundSource.BLOCKS,custom?.55f:.45f,custom?pitch*.59f:pitch,false);
             });
         }
-        if (burst instanceof WillowLaunch shell && shell.breakingNow()) {
-            double distance = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(center);
-            blastDelay = (int) Math.round(distance * 20 / 343);
-        }
-        if (blastDelay >= 0 && blastDelay-- == 0) {
-            play(center, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR, .82f);
+        if (burst instanceof WillowLaunch shell && shell.breakingNow()) scheduleBlast();
+        if (blastDelay>=0 && audio!=null && burst instanceof WillowLaunch shell) {
+            int elapsed=age-shell.flight()-blastDelay;
+            if (elapsed==0) playBlast();
+            if (audio.splitAt(elapsed)) {
+                var cue=audio.burst(blastDistance,true);
+                accent(FireworkAudio.available(cue)?cue:SoundEvents.FIREWORK_ROCKET_BLAST);
+            }
+            if (audio.crackleAt(elapsed) && (pendingCrackle==null || blastDistance<pendingCrackle.blastDistance))
+                pendingCrackle=this;
         }
     }
 
@@ -447,6 +516,7 @@ public final class Preview implements AsyncPacking.Source {
 
     // Run on the client thread with a current GL context. A paused world still owns its buffers.
     private static void releaseWorld() {
+        BurnSound.clear();
         SparklerRenderer.clear();
         worldLoaded=false;
         LauncherEntity.traceLaunches=false;
@@ -541,34 +611,36 @@ public final class Preview implements AsyncPacking.Source {
         if (world==null || mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(event.pad())>96*96) return;
         BlockPos origin=BlockPos.containing(event.pad());
         if (!world.hasChunkAt(origin)) return;
-        // Snapshot only the nozzle column. Async workers never read blocks or retain a level.
-        float bottom=-20,top=20;
-        for (int d=1;d<=10;d++) {
-            var pos=origin.above(d);
-            var state=world.getBlockState(pos);
-            var shape=state.getCollisionShape(world,pos);
-            if (!state.getFluidState().isEmpty() || !shape.isEmpty()) {
-                top=d+(state.getFluidState().isEmpty() ? (float)shape.min(Direction.Axis.Y) : 0)-profile.nozzle();
-                break;
-            }
-        }
-        for (int d=1;d<=16;d++) {
-            var pos=origin.below(d);
-            var state=world.getBlockState(pos);
-            var shape=state.getCollisionShape(world,pos);
-            var fluid=state.getFluidState();
-            if (!fluid.isEmpty() || !shape.isEmpty()) {
-                float surface=shape.isEmpty() ? 0 : (float)shape.max(Direction.Axis.Y);
-                if (!fluid.isEmpty()) surface=Math.max(surface,fluid.getHeight(world,pos));
-                bottom=surface-d-profile.nozzle();
-                break;
-            }
-        }
-        var source=new ContinuousSpray.Source(profile,event.seed(),event.yaw()==90,bottom,top);
+        var source=new ContinuousSpray.Source(profile,event.seed(),event.yaw()==90,-20,20);
         Vec3 nozzle=Vec3.atBottomCenterOf(origin).add(0,profile.nozzle(),0);
         var item=new Preview(nozzle,new ContinuousSpray(source),()->new ContinuousSpray(source));
         item.sprayOrigin=origin;
+        item.spraySound=profile==ContinuousSpray.VOLCANO?FireworkAudio.FOUNTAIN:FireworkAudio.WATERFALL;
+        item.sprayCollision=new SprayCollision(origin,nozzle,source,profile==ContinuousSpray.VOLCANO,event.yaw()==90);
+        item.sprayCollision.refresh(world,0);
         start(world,item);
+    }
+
+    public static void impact(com.tozyx.skybloom.launch.ShellFlights.Impact event) {
+        if (!ready()) return;
+        for (var item:batch.entries()) {
+            if (!item.tracked || item.launchSeed!=event.seed() || !(item.burst instanceof WillowLaunch shell)) continue;
+            item.tracked=false;
+            var delta=item.center.subtract(event.point());
+            int old=shell.flight();
+            // A delayed correction never restarts an already visible burst.
+            int tick=Math.min(old,Math.max(item.age,(int)Math.ceil(event.time())));
+            var hit=new WillowLaunch.Impact(tick,event.time(),(float)delta.x,(float)delta.y,(float)delta.z);
+            item.center=event.point();
+            shell.impact(hit);
+            item.replay.correct(hit);
+            if (item.age==tick && tick<old) {
+                item.scheduleBlast();
+                if (item.blastDelay==0) item.playBlast();
+            }
+            forecastDirty=true;
+            return;
+        }
     }
 
     public static void receive(BloomItem.Launch event) {
@@ -609,30 +681,30 @@ public final class Preview implements AsyncPacking.Source {
         }
         if (id.equals("custom")) {
             try {
-                int accepted = launchAt(ShellData.design(event.design()),event.pad(),event.yaw(),event.seed(),event.tilt(),true);
+                int accepted = launchAt(ShellData.design(event.design()),event.pad(),event.yaw(),event.seed(),event.tilt(),true,true);
                 if (settings.diagnostics() && accepted==0) LogUtils.getLogger().info("SkyBloomFireWorks launch rejected at {}",event.pad());
             }
             catch (RuntimeException e) { LogUtils.getLogger().warn("Invalid custom launch",e); }
             return;
         }
         if (id.equals("willow")) {
-            launchAt(null, event.pad(), event.yaw(), event.seed());
+            launchAt(null, event.pad(), event.yaw(), event.seed(),0,false,true);
             return;
         }
         if (!BundledFireworks.IDS.contains(id)) return;
         // Bundled presets keep the same appearance across clients with different editor files.
         try {
-            launchAt(BundledFireworks.read(id), event.pad(), event.yaw(), event.seed());
+            launchAt(BundledFireworks.read(id), event.pad(), event.yaw(), event.seed(),0,false,true);
         } catch (java.io.IOException | RuntimeException e) {
             LogUtils.getLogger().warn("Cannot play preset {}", id, e);
         }
     }
 
     private static int launchAt(ShellDesign design, Vec3 pad, float yaw, long seed) {
-        return launchAt(design,pad,yaw,seed,0,false);
+        return launchAt(design,pad,yaw,seed,0,false,false);
     }
 
-    private static int launchAt(ShellDesign design, Vec3 pad, float yaw, long seed,int tilt,boolean fromTube) {
+    private static int launchAt(ShellDesign design, Vec3 pad, float yaw, long seed,int tilt,boolean fromTube,boolean tracked) {
         var mc = Minecraft.getInstance();
         if (mc.level == null) return 0;
         boolean muzzle=fromTube && muzzleCount<16
@@ -646,10 +718,67 @@ public final class Preview implements AsyncPacking.Source {
         };
         var shell = factory.get();
         Preview item = new Preview(pad.add(shell.travelX(),shell.height(),shell.travelZ()),shell,factory::get);
+        item.launchSeed=seed;
+        item.tracked=tracked;
         if (!start(mc.level, item)) return 0;
         if (muzzle) muzzleCount++;
-        item.play(pad, SoundEvents.FIREWORK_ROCKET_LAUNCH, .78f);
+        item.audio=new FireworkAudio(design,seed);
+        item.box=fromTube && mc.level.getBlockState(BlockPos.containing(pad)).getBlock()
+            instanceof com.tozyx.skybloom.launch.LauncherBlock launcher && launcher.isBox();
+        item.playLaunch(pad);
+        if (++launches<=4 && shell.flight()>=6 && FireworkAudio.available(FireworkAudio.FLIGHT)
+                && batch.entries().stream().filter(p -> p.whistle!=null && !p.whistle.isStopped()).count()<4) {
+            item.whistle=item.new Whistle(shell,pad,design==null?null:design.launch());
+            mc.getSoundManager().play(item.whistle);
+        }
         return 1;
+    }
+
+    private Whistle whistle;
+
+    private final class Whistle extends net.minecraft.client.resources.sounds.AbstractTickableSoundInstance {
+        private final WillowLaunch shell;
+        private final Vec3 pad;
+        private final ShellDesign.Launch lift;
+
+        Whistle(WillowLaunch shell,Vec3 pad,ShellDesign.Launch lift) {
+            super(FireworkAudio.FLIGHT,SoundSource.AMBIENT,RandomSource.create());
+            this.shell=shell;
+            this.pad=pad;
+            this.lift=lift;
+            looping=true;
+            tick();
+        }
+
+        @Override public void tick() {
+            int remaining=shell.flight()-age;
+            if (remaining<=0 || !batch.entries().contains(Preview.this)) {
+                stop();
+                return;
+            }
+            float t=(float)age/shell.flight();
+            float rise=1-(1-t)*(1-.79f*t);
+            Vec3 point=pad.lerp(center,rise);
+            float bend=0;
+            if (lift!=null) {
+                point=point.add(lift.offset(age,false),0,lift.offset(age,true));
+                float depth=switch (lift.path()) {
+                    case straight -> 0;
+                    case sway -> .04f;
+                    case spiral -> .075f;
+                    case doubleHelix -> .1f;
+                };
+                bend=depth*(float)Math.sin(t*Math.TAU*lift.turns());
+            }
+            Vec3 eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            Vec3 delta=point.subtract(eye);
+            Vec3 pos=eye.add(delta.normalize().scale(Math.min(9,delta.length()*.065)));
+            x=pos.x;
+            y=pos.y;
+            z=pos.z;
+            pitch=audio.pitch*(.86f-.22f*t+bend+(box?.08f:0));
+            volume=(box?.16f:.24f)*Math.min(1,(age+1)/4f)*Math.min(1,remaining/5f);
+        }
     }
 
     private static int launch(java.util.function.Supplier<Effect> factory, double distance) {
@@ -678,7 +807,11 @@ public final class Preview implements AsyncPacking.Source {
     }
 
     public static int clear() {
-        spraySounds = crackerSounds = launches = blasts = muzzleCount = 0;
+        pendingCrackle=null;
+        crackleCooldown=0;
+        for (var sound:crackleVoices) Minecraft.getInstance().getSoundManager().stop(sound);
+        crackleVoices.clear();
+        spraySounds = crackerSounds = launches = nearbyLaunches = blasts = accents = muzzleCount = 0;
         renderer.invalidate();
         forecastDirty=true;
         batch.clear();
@@ -727,7 +860,7 @@ public final class Preview implements AsyncPacking.Source {
     }
 
     public static void tick() {
-        spraySounds = crackerSounds = launches = blasts = muzzleCount = 0;
+        spraySounds = crackerSounds = launches = nearbyLaunches = blasts = accents = muzzleCount = 0;
         var mc = Minecraft.getInstance();
         if (mc.level==null) {
             if (worldLoaded) {
@@ -757,6 +890,10 @@ public final class Preview implements AsyncPacking.Source {
                 lights.clear();
                 drawNanos = 0;
             }
+        }
+        if (!mc.isPaused()) {
+            mixCrackles();
+            BurnSound.finishTick(mc.level);
         }
         if (settings.diagnostics() && !hudHidden && ++ticks % 10 == 0) report();
     }

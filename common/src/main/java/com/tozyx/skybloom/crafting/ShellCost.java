@@ -71,7 +71,7 @@ public final class ShellCost {
             var child = layer.child();
             if (child != null) {
                 int before = layers;
-                collect(child.layers(), copies * Math.ceilDiv(layer.count(), child.every()));
+                collect(child.layers(), copies * child.pointCount(layer.count()));
                 if (layers > before) split = true;
             }
             if (layer.hidden()) continue;

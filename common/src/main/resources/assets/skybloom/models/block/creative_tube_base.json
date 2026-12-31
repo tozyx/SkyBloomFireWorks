@@ -1,0 +1,7 @@
+{
+  "parent": "skybloom:block/tube_base",
+  "textures": {
+    "0": "skybloom:block/launch_tube_creative",
+    "particle": "#0"
+  }
+}

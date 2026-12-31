@@ -59,7 +59,7 @@ public final class ModelSelection {
         boolean loaded=property instanceof net.minecraft.world.level.block.state.properties.BooleanProperty flag
             && key.state.getValue(flag);
         var outline=OutlineModel.find(key.barrel!=null?"tube_base":id,loaded && key.barrel==null);
-        if (outline==null && loaded && id.equals("launch_tube")) {
+        if (outline==null && loaded && (id.equals("launch_tube") || id.equals("creative_launch_tube"))) {
             var empty=key.state.setValue((net.minecraft.world.level.block.state.properties.BooleanProperty)property,false);
             var model=Minecraft.getInstance().getBlockRenderer().getBlockModel(empty);
             if (model!=missing) outline=decode(model,empty);
@@ -101,8 +101,8 @@ public final class ModelSelection {
         if (state.getBlock() instanceof LauncherBlock && mc.level.getBlockEntity(pos) instanceof LauncherEntity e) {
             if (e.isAdjustable()) {
                 if (!(mc.getBlockEntityRenderDispatcher().getRenderer(e) instanceof BoxCaps caps)) return null;
-                barrel=caps.barrelModel(e.loaded());
-                emptyBarrel=e.loaded()?caps.barrelModel(false):barrel;
+                barrel=caps.barrelModel(e,e.loaded());
+                emptyBarrel=e.loaded()?caps.barrelModel(e,false):barrel;
                 if (barrel==null || barrel==missing) return null;
                 yaw=e.yaw(); tilt=e.tilt();
             } else mask=e.cappedHoles();

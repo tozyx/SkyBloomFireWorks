@@ -12,6 +12,7 @@ import com.tozyx.skybloom.client.render.FountainModel;
 import com.tozyx.skybloom.launch.LauncherEntity;
 import com.tozyx.skybloom.client.render.Preview;
 import com.tozyx.skybloom.item.BloomItem;
+import com.tozyx.skybloom.launch.ShellFlights;
 import com.tozyx.skybloom.crafting.TableMenu;
 import com.tozyx.skybloom.gameplay.GameplayView;
 import com.tozyx.skybloom.item.CustomShell;
@@ -37,7 +38,8 @@ public final class SkyBloomFabricClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin.register(
             context->{
                 context.modifyModelAfterBake().register((model,ctx)->FountainModel.bake(ctx.topLevelId(),model));
-                context.addModels(BoxCaps.EMPTY,BoxCaps.LOADED,SparklerRenderer.ICON,SparklerRenderer.WIRE,SparklerRenderer.COATING,ExtraModels.CRACKER);
+                context.addModels(BoxCaps.EMPTY,BoxCaps.LOADED,BoxCaps.CREATIVE_EMPTY,BoxCaps.CREATIVE_LOADED,
+                    SparklerRenderer.ICON,SparklerRenderer.WIRE,SparklerRenderer.COATING,ExtraModels.CRACKER);
             });
         ExtraModels.models(id->((net.fabricmc.fabric.api.client.model.loading.v1.FabricBakedModelManager)
             net.minecraft.client.Minecraft.getInstance().getModelManager()).getModel(id));
@@ -51,7 +53,7 @@ public final class SkyBloomFabricClient implements ClientModInitializer {
             data->data instanceof LauncherItem.Grid grid ? new LauncherTooltip(grid) : null);
         LauncherItem.shift=net.minecraft.client.gui.screens.Screen::hasShiftDown;
         LauncherMenu.sendRename = net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking::send;
-        net.minecraft.client.gui.screens.MenuScreens.register(TableMenu.type.get(),DesignerScreen.TableScreen::new);
+        net.minecraft.client.gui.screens.MenuScreens.register(TableMenu.type.get(),DesignerScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(LauncherMenu.tube.get(),LauncherScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(LauncherMenu.box.get(),LauncherScreen::new);
         KeyBindingHelper.registerKeyBinding(GuideInput.LOOKUP);
@@ -61,11 +63,12 @@ public final class SkyBloomFabricClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register(
             (stack,context,flag,lines)->GuideInput.tooltip(stack,lines));
         ClientTickEvents.END_CLIENT_TICK.register(client->GuideInput.tick());
-        BloomItem.openEditor = DesignerScreen::open;
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
             GameplayView.TYPE, (view,context) -> context.client().execute(() -> GameplayView.client=view));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
             BloomItem.Launch.TYPE, (launch, context) -> context.client().execute(() -> Preview.receive(launch)));
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+            ShellFlights.Impact.TYPE,(impact,context)->context.client().execute(()->Preview.impact(impact)));
         DesignLibrary.initialize();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> ClientCommands.register(dispatcher));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Preview.shutdown());

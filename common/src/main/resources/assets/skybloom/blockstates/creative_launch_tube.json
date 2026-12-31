@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "loaded=false": {
+      "model": "skybloom:block/creative_launch_tube"
+    },
+    "loaded=true": {
+      "model": "skybloom:block/creative_launch_tube_loaded"
+    }
+  }
+}

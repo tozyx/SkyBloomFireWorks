@@ -1,0 +1,7 @@
+{
+  "parent": "skybloom:block/firework_box_sealed",
+  "textures": {
+    "0": "skybloom:block/firework_box_creative",
+    "particle": "#0"
+  }
+}

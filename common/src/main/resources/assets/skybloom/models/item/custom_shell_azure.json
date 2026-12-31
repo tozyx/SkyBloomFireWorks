@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "skybloom:item/custom_shell_azure",
+    "layer1": "skybloom:item/custom_shell_band"
+  }
+}

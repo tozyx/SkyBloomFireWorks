@@ -55,7 +55,7 @@ public final class FireworkExamples {
                  "speed":1.5,"life":48,"trail":%d,"star":"%s"}]}
                 """.formatted(key,key.equals("flight")?"spiral":"straight",first,last,trail,star));
             return new ShellDesign(design.version(),title.getString(),design.seed(),design.layers(),
-                design.flash(),design.launch(),design.launchSmoke(),design.burstSmoke(),design.casing());
+                design.flash(),design.launch(),design.launchSmoke(),design.burstSmoke(),design.casing(),design.paper());
         }
     }
 }

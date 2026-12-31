@@ -1,0 +1,220 @@
+{
+  "source": "NotEnoughRainSounds / sounds/firework",
+  "format": "48 kHz mono Ogg Vorbis quality 6",
+  "files": [
+    {
+      "source": "[ai]firework_boom_small2.wav",
+      "source_sha256": "a193492f60c8066576f2bb5e358558db430c10d90c3a92a547923efdfa91ed92",
+      "output": "blast_01.ogg",
+      "output_lufs": -25.3
+    },
+    {
+      "source": "[ai]firework_boom_small2.wav",
+      "source_sha256": "a193492f60c8066576f2bb5e358558db430c10d90c3a92a547923efdfa91ed92",
+      "output": "blast_far_01.ogg",
+      "output_lufs": -32.4
+    },
+    {
+      "source": "[ai]firework_boom_small4.wav",
+      "source_sha256": "60b487e918ca8f7708a2a3f0d3255feab8787bbee59d472978fae4723acc08b3",
+      "output": "blast_02.ogg",
+      "output_lufs": -25.3
+    },
+    {
+      "source": "[ai]firework_boom_small4.wav",
+      "source_sha256": "60b487e918ca8f7708a2a3f0d3255feab8787bbee59d472978fae4723acc08b3",
+      "output": "blast_far_02.ogg",
+      "output_lufs": -32.3
+    },
+    {
+      "source": "[ai]firework_boom_small5.wav",
+      "source_sha256": "ce24c9459b76dd7151d4c7533b4a369bb157caae310973a02143dbec7abc1c21",
+      "output": "blast_03.ogg",
+      "output_lufs": -25.3
+    },
+    {
+      "source": "[ai]firework_boom_small5.wav",
+      "source_sha256": "ce24c9459b76dd7151d4c7533b4a369bb157caae310973a02143dbec7abc1c21",
+      "output": "blast_far_03.ogg",
+      "output_lufs": -32.4
+    },
+    {
+      "source": "[ai]firework_boom_small6.wav",
+      "source_sha256": "632b6a82e866751bf80bf9d3c06581c596bc81b7c1be082197a555aa1742714e",
+      "output": "blast_04.ogg",
+      "output_lufs": -25.3
+    },
+    {
+      "source": "[ai]firework_boom_small6.wav",
+      "source_sha256": "632b6a82e866751bf80bf9d3c06581c596bc81b7c1be082197a555aa1742714e",
+      "output": "blast_far_04.ogg",
+      "output_lufs": -32.4
+    },
+    {
+      "source": "[ai]firework_boom_small7.wav",
+      "source_sha256": "8cae7677d472f04a89e58dd03d40dba18049517497ab1fa4786a27ef808a60e8",
+      "output": "blast_05.ogg",
+      "output_lufs": -25.3
+    },
+    {
+      "source": "[ai]firework_boom_small7.wav",
+      "source_sha256": "8cae7677d472f04a89e58dd03d40dba18049517497ab1fa4786a27ef808a60e8",
+      "output": "blast_far_05.ogg",
+      "output_lufs": -32.4
+    },
+    {
+      "source": "[ai]firework_boom_big1.wav",
+      "source_sha256": "3f9b1a682f4bc994f2ecb36e97ed784b64c52034343e74e8ece8a9c8d481b87a",
+      "output": "large_blast_01.ogg",
+      "output_lufs": -21.8
+    },
+    {
+      "source": "[ai]firework_boom_big2.wav",
+      "source_sha256": "c9f798534cda6727ee536d8c03dafcf634d3572df1b14dcda05ce8a31b880d0d",
+      "output": "large_blast_02.ogg",
+      "output_lufs": -21.8
+    },
+    {
+      "source": "[ai]firework_boom_big3.wav",
+      "source_sha256": "473f97d7452df30bae55696fc2cfa18adc548f48a407ce52e74e8de4131491bf",
+      "output": "large_blast_03.ogg",
+      "output_lufs": -21.8
+    },
+    {
+      "source": "[ai]firework_boom_big4.wav",
+      "source_sha256": "60e9461de168a6499f30cb59d0163a77be168355093516368506cb0b16d69288",
+      "output": "large_blast_04.ogg",
+      "output_lufs": -21.8
+    },
+    {
+      "source": "[ai]firework_boom_big5.wav",
+      "source_sha256": "b23be9fd260a0f727d6c7b3f859c99656e1a09b05d587d65ff303fe636fbe8a3",
+      "output": "large_blast_05.ogg",
+      "output_lufs": -21.8
+    },
+    {
+      "source": "[ai]firework_boom_big6.wav",
+      "source_sha256": "686106c732ce72f563293a29a68158040f198c6d6ced28c6f4b8e799923448e4",
+      "output": "large_blast_06.ogg",
+      "output_lufs": -21.9
+    },
+    {
+      "source": "[ai]firework_boom_big_far1.wav",
+      "source_sha256": "7027d37501ef6ae431dec391313eae227e14c864ce21e0d746711dc61cfa98c5",
+      "output": "large_blast_far_01.ogg",
+      "output_lufs": -25.9
+    },
+    {
+      "source": "[ai]firework_boom_big_far2.wav",
+      "source_sha256": "508a3c9ba5aea24651ef27d3aa93fb5cdb4812d59ee1a1b9de3dfe9a5dda8f84",
+      "output": "large_blast_far_02.ogg",
+      "output_lufs": -25.9
+    },
+    {
+      "source": "[ai]firework_boom_big_far3.wav",
+      "source_sha256": "4cc2d10bda33233ea550af9c0472f4d21361b9068311989417eb694f861616c5",
+      "output": "large_blast_far_03.ogg",
+      "output_lufs": -25.8
+    },
+    {
+      "source": "firework-crackle1.wav",
+      "source_sha256": "a6079dc670cf537f1f9175e6f817957f99d2f350ac652108ac4868e06dd97c52",
+      "output": "twinkle_01.ogg",
+      "output_lufs": -18.9,
+      "clip_seconds": [
+        0.047,
+        1.49
+      ]
+    },
+    {
+      "source": "firework-crackle1.wav",
+      "source_sha256": "a6079dc670cf537f1f9175e6f817957f99d2f350ac652108ac4868e06dd97c52",
+      "output": "twinkle_far_01.ogg",
+      "output_lufs": -24.6,
+      "clip_seconds": [
+        0.047,
+        1.49
+      ]
+    },
+    {
+      "source": "firework-crackle2.wav",
+      "source_sha256": "a51016ccafc5efff697823f3116d18ae9da8100b7354b9e0ef5825160bc25917",
+      "output": "twinkle_02.ogg",
+      "output_lufs": -19.0,
+      "clip_seconds": [
+        1.225,
+        2.695
+      ]
+    },
+    {
+      "source": "firework-crackle2.wav",
+      "source_sha256": "a51016ccafc5efff697823f3116d18ae9da8100b7354b9e0ef5825160bc25917",
+      "output": "twinkle_far_02.ogg",
+      "output_lufs": -24.8,
+      "clip_seconds": [
+        1.225,
+        2.695
+      ]
+    },
+    {
+      "source": "[ai]firework_crackling,_hundreds_of_t_variation1.wav",
+      "source_sha256": "b0cf1f801115b5e7625a8c8c5cf6ed0636ac7a1a6e91a5f88f096641d62dc314",
+      "output": "twinkle_03.ogg",
+      "output_lufs": -19.1,
+      "clip_seconds": [
+        1.392,
+        2.632
+      ]
+    },
+    {
+      "source": "[ai]firework_crackling,_hundreds_of_t_variation1.wav",
+      "source_sha256": "b0cf1f801115b5e7625a8c8c5cf6ed0636ac7a1a6e91a5f88f096641d62dc314",
+      "output": "twinkle_far_03.ogg",
+      "output_lufs": -24.7,
+      "clip_seconds": [
+        1.392,
+        2.632
+      ]
+    },
+    {
+      "source": "[ai]firework_crackling,_hundreds_of_t_variation1.wav",
+      "source_sha256": "b0cf1f801115b5e7625a8c8c5cf6ed0636ac7a1a6e91a5f88f096641d62dc314",
+      "output": "twinkle_04.ogg",
+      "output_lufs": -19.1,
+      "clip_seconds": [
+        3.29,
+        4.098
+      ]
+    },
+    {
+      "source": "[ai]firework_crackling,_hundreds_of_t_variation1.wav",
+      "source_sha256": "b0cf1f801115b5e7625a8c8c5cf6ed0636ac7a1a6e91a5f88f096641d62dc314",
+      "output": "twinkle_far_04.ogg",
+      "output_lufs": -24.7,
+      "clip_seconds": [
+        3.29,
+        4.098
+      ]
+    },
+    {
+      "source": "[ai]firework_crackling,_hundreds_of_t_variation3.wav",
+      "source_sha256": "dd1c931f017a0e8ce29137398aacdfef613c642672c6d0bb8dd977e85694c653",
+      "output": "twinkle_05.ogg",
+      "output_lufs": -19.0,
+      "clip_seconds": [
+        3.665,
+        5.58
+      ]
+    },
+    {
+      "source": "[ai]firework_crackling,_hundreds_of_t_variation3.wav",
+      "source_sha256": "dd1c931f017a0e8ce29137398aacdfef613c642672c6d0bb8dd977e85694c653",
+      "output": "twinkle_far_05.ogg",
+      "output_lufs": -24.7,
+      "clip_seconds": [
+        3.665,
+        5.58
+      ]
+    }
+  ]
+}

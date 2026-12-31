@@ -26,21 +26,66 @@ public final class ContinuousSpray implements Effect {
         for (int i=0;i<noise.length;i++) noise[i]=random.nextFloat();
     }
 
+    public static int jets() { return JETS.length; }
+    public static float jet(int index) { return JETS[index]; }
+
+    // Immutable and shared by both simulations. Only actual changes allocate history.
+    // Traversal stops at the particle birth tick, independent of total burn duration.
+    private static final class Bounds {
+        final int since;
+        final float[] floors;
+        final float ceiling;
+        final Bounds previous;
+
+        Bounds(int since,float[] floors,float ceiling,Bounds previous) {
+            this.since=since;
+            this.floors=floors.clone();
+            this.ceiling=ceiling;
+            this.previous=previous;
+        }
+
+        Bounds at(int tick) {
+            Bounds b=this;
+            while (b.since>tick && b.previous!=null) b=b.previous;
+            return b;
+        }
+
+        boolean blocked(int jet,float born,float t,float vy,float gravity,float y) {
+            Bounds b=this;
+            while (true) {
+                if (y<b.floors[jet] || y>b.ceiling ||
+                    (vy>0 && t*gravity>vy && vy*vy>2*gravity*b.ceiling)) return true;
+                if (born>=b.since || b.previous==null) return false;
+                t=Math.min(t,b.since-born);
+                y=t*(vy-.5f*gravity*t);
+                b=b.previous;
+            }
+        }
+    }
+
     /** One producer and its async replay share the cutoff, never a world or renderer. */
     public static final class Source {
         private final Profile profile;
         private final int seed;
         private final boolean alongX;
-        private final float bottom,top;
+        private volatile Bounds bounds;
         private volatile int stop;
 
         public Source(Profile profile,long seed,boolean alongX,float bottom,float top) {
             this.profile=profile;
             this.seed=Long.hashCode(seed);
             this.alongX=alongX;
-            this.bottom=bottom;
-            this.top=top;
+            float[] floors=new float[profile==VOLCANO?1:JETS.length];
+            java.util.Arrays.fill(floors,bottom);
+            bounds=new Bounds(0,floors,top,null);
             stop=profile.duration;
+        }
+
+        public void update(int tick,float[] floors,float ceiling) {
+            var old=bounds;
+            if (old.ceiling==ceiling && java.util.Arrays.equals(old.floors,floors)) return;
+            if (floors.length!=old.floors.length || tick<old.since) throw new IllegalArgumentException();
+            bounds=new Bounds(tick,floors,ceiling,tick==old.since?old.previous:old);
         }
     }
 
@@ -100,6 +145,7 @@ public final class ContinuousSpray implements Effect {
 
     @Override public void emit(float partial,Sink sink) {
         float now=age+partial;
+        Bounds bounds=source.bounds.at(age);
         int stop=source.stop;
         if (age<stop) {
             float power=strength(age);
@@ -140,7 +186,8 @@ public final class ContinuousSpray implements Effect {
                 }
                 if (t>=life) continue;
                 float offset=(noise[(k+2)&MASK]-.5f)*p.width*scale;
-                if (!volcano) offset+=JETS[(tick+j)%JETS.length];
+                int jet=volcano?0:(tick+j)%JETS.length;
+                if (!volcano) offset+=JETS[jet];
                 float x0=source.alongX ? offset : 0, z0=source.alongX ? 0 : offset;
                 float vx=(2*noise[(k+3)&MASK]-1)*spread;
                 float vz=(2*noise[(k+4)&MASK]-1)*spread;
@@ -149,14 +196,12 @@ public final class ContinuousSpray implements Effect {
                         && noise[(k+7)&MASK]<(tick>=84 ? .95f : .52f)) {
                     float split=8+5*noise[(k+8)&MASK];
                     if (t>=split) {
-                        splinter(sink,k,x0,z0,vx,vy,vz,split,t-split,hot,cool);
+                        splinter(sink,k,x0,z0,vx,vy,vz,split,t-split,hot,cool,bounds,now-t);
                         continue;
                     }
                 }
                 float y=t*(vy-.5f*p.gravity*t);
-                if (y<source.bottom || y>source.top) continue;
-                // Sparks that hit a ceiling must not appear again on the descending arc.
-                if (vy>0 && t*p.gravity>vy && vy*vy>2*p.gravity*source.top) continue;
+                if (bounds.blocked(jet,now-t,t,vy,p.gravity,y)) continue;
                 float reach=t/(1+.019f*t);
                 float x=x0+vx*reach,z=z0+vz*reach;
                 float prev=Math.max(0,t-(p.speed<0 ? 1.9f : .94f));
@@ -183,11 +228,11 @@ public final class ContinuousSpray implements Effect {
     }
 
     private void splinter(Sink sink,int k,float x0,float z0,float vx,float vy,float vz,
-                          float split,float t,int hot,int cool) {
+                          float split,float t,int hot,int cool,Bounds bounds,float born) {
         if (t>=7) return;
         float reach=split/(1+.019f*split);
         float x=x0+vx*reach,y=split*(vy-.5f*p.gravity*split),z=z0+vz*reach;
-        if (y<source.bottom || y>source.top || (split*p.gravity>vy && vy*vy>2*p.gravity*source.top)) return;
+        if (bounds.blocked(0,born,split,vy,p.gravity,y)) return;
         if (t<1.5f) sink.point(x,y,z,.068f,hot,1.8f*(1-t/1.5f));
         float fade=1-t/7;
         float head=t/(1+.12f*t), tail=Math.max(0,head-.82f*fade);
@@ -199,24 +244,37 @@ public final class ContinuousSpray implements Effect {
             float dz=(noise[(n+2)&MASK]-.5f)*.34f+vz*.28f;
             float h=y-.008f*t*t;
             float a=h+tail*dy,b=h+head*dy;
-            if (Math.min(a,b)<source.bottom || Math.max(a,b)>source.top) continue;
+            if (Math.min(a,b)<bounds.floors[0] || Math.max(a,b)>bounds.ceiling) continue;
+            if (bounds.previous!=null && fragmentBlocked(bounds,born+split,y,dy)) continue;
             sink.draw(x+tail*dx,a,z+tail*dz,x+head*dx,b,z+head*dz,.013f*fade,
                 i%2==0 ? hot : cool,1.55f*fade*fade);
         }
     }
 
+    private static boolean fragmentBlocked(Bounds bounds,float born,float y,float dy) {
+        while (bounds.previous!=null && born<bounds.since) {
+            float t=bounds.since-born;
+            bounds=bounds.previous;
+            float h=y-.008f*t*t+dy*t/(1+.12f*t);
+            if (h<bounds.floors[0] || h>bounds.ceiling) return true;
+        }
+        return false;
+    }
+
     @Override public void emitSmoke(float partial,Sink sink) {
         int amount=sink.detail().smoke();
         if (amount==0) return;
+        Bounds bounds=source.bounds.at(age);
         int stop=source.stop;
         for (int tick=age-age%SMOKE_INTERVAL;tick>=0 && age-tick<SMOKE_LIFE;tick-=SMOKE_INTERVAL) {
             int k=source.seed+tick*31;
             if (tick>=stop || noise[k&MASK]*100>=amount) continue;
             float t=age+partial-tick;
             float y=t*(p.speed<0 ? -.021f : .064f);
-            if (y<source.bottom || y>source.top) continue;
+            int index=volcano?0:(tick/SMOKE_INTERVAL)%JETS.length;
+            if (bounds.blocked(index,tick,t,p.speed<0?-.021f:.064f,0,y)) continue;
             float fade=1-t/SMOKE_LIFE;
-            float jet=volcano ? 0 : JETS[(tick/SMOKE_INTERVAL)%JETS.length];
+            float jet=volcano ? 0 : JETS[index];
             sink.tintedSmoke(.012f*t+(source.alongX ? jet : 0),y,
                 (noise[(k+1)&MASK]-.5f)*.026f*t+(source.alongX ? 0 : jet),
                 .12f+.016f*t,0xbbb4a7,(p.speed<0 ? .075f : .18f)*strength(tick)*fade*fade);

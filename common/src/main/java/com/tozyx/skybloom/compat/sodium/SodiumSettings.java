@@ -117,7 +117,7 @@ public final class SodiumSettings implements ConfigEntryPoint, StorageEventHandl
                 if (confirmed) resetPage();
                 Minecraft.getInstance().setScreen(parent);
             }, label("defaults"), label("reset_hint"), label("defaults"), label("cancel")))));
-        b.registerOwnModOptions().addPage(b.createOptionPage().setName(label("title"))
+        b.registerOwnModOptions().setIcon(id("textures/gui/sodium_icon.png")).addPage(b.createOptionPage().setName(label("title"))
             .addOptionGroup(limits).addOptionGroup(details));
         PerformanceScreen.registerExternalPage(SodiumSettings::openPage);
     }

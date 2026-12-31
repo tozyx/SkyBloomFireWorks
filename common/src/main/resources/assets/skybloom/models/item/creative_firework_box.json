@@ -1,0 +1,11 @@
+{
+  "parent": "skybloom:block/creative_firework_box",
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "skybloom:block/creative_firework_box_sealed"
+    }
+  ]
+}

@@ -156,10 +156,29 @@ public final class Progress extends SavedData {
         }
     }
 
+    public static void resetStatistics(ServerPlayer player) {
+        var data=of(player);
+        data.designs.clear();
+        for (long[] counts : List.of(data.colors,data.shapes,data.stars,data.paths)) Arrays.fill(counts,0);
+        data.crafted=data.batches=data.fired=data.redstone=data.boxes=data.adjustable=data.tilted=data.fullBoxes=0;
+        data.best=data.height=data.layers=data.depth=0;
+        data.clearWindow();
+        data.pending=0;
+        // Vanilla revokes completed criteria itself. Keep explicit operator grants.
+        data.setDirty();
+    }
+
+    private void clearWindow() {
+        Arrays.fill(window,0);
+        lastTick=-1;
+        recent=0;
+    }
+
     public static void changed(ServerPlayer player, ResourceLocation key, boolean done) {
         var goal=BY_KEY.get(key);
         if (goal==null) return;
         var data=of(player);
+        if (!done && (goal==Goal.SALVO || goal==Goal.FESTIVAL)) data.clearWindow();
         long bit=goal.bit();
         if ((data.pending & bit)!=0) {
             data.pending &= ~bit;
@@ -296,8 +315,8 @@ public final class Progress extends SavedData {
         lastTick=tick;
         window[(int)(tick%window.length)]++;
         best=Math.max(best,++recent);
-        if (best >= 16) earn(Goal.SALVO);
-        if (best >= 64) earn(Goal.FESTIVAL);
+        if (recent >= 16) earn(Goal.SALVO);
+        if (recent >= 64) earn(Goal.FESTIVAL);
     }
 
     Component summary(String name) {

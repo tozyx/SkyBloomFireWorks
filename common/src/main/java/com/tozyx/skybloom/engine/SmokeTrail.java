@@ -67,6 +67,14 @@ final class SmokeTrail {
         dz[i]=vz*scale;
     }
 
+    void impact(float cut,int earlier,float x,float y,float z) {
+        for (int i=0;i<lift.count();i++) {
+            if (birth[i]>=cut) life[i]=0;
+            else { pathX[i]+=x; pathY[i]+=y; pathZ[i]+=z; }
+        }
+        for (int i=lift.count();i<birth.length;i++) birth[i]-=earlier;
+    }
+
     void suppressBurst() { java.util.Arrays.fill(life,lift.count(),life.length,0); }
     int burstDuration() { return lastDelay+burst.duration(); }
 

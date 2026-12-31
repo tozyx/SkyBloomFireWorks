@@ -42,7 +42,7 @@ public enum FlameColor {
                 }
                 var child = candidate.child();
                 if (child != null)
-                    scan(child.layers(), copies * Math.ceilDiv(candidate.count(),child.every()));
+                    scan(child.layers(), copies * child.pointCount(candidate.count()));
             }
         }
     }

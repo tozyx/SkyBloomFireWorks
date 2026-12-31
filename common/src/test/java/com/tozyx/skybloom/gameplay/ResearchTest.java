@@ -36,7 +36,7 @@ class ResearchTest {
     @Test void namesAndSeedsDoNotCreateNewDesigns() throws Exception {
         var d=preset("golden_willow");
         var renamed=new ShellDesign(d.version(),"renamed",42+d.seed(),d.layers(),d.flash(),d.launch(),
-            d.launchSmoke(),d.burstSmoke(),d.casing());
+            d.launchSmoke(),d.burstSmoke(),d.casing(),d.paper());
         assertEquals(new DesignProfile(d).signature(),new DesignProfile(renamed).signature());
     }
 
@@ -101,7 +101,6 @@ class ResearchTest {
         assertTrue(config.research());
         config.mode="free";
         assertFalse(config.research());
-        assertFalse(config.table());
         assertEquals(0.0,config.cost());
     }
 }

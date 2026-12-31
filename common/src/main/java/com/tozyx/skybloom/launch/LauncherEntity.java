@@ -147,6 +147,7 @@ public final class LauncherEntity extends BlockEntity {
     }
 
     boolean playing() { return cursor<queue.length; }
+    public boolean creative() { return ((LauncherBlock)getBlockState().getBlock()).creative; }
     private int capacity() { return ammo.getContainerSize(); }
     private int mask() {
         int result=0;
@@ -238,6 +239,7 @@ public final class LauncherEntity extends BlockEntity {
     }
 
     void interact(ServerLevel world,Player player,ItemStack held,InteractionHand hand) {
+        if (creative() && !player.isCreative()) return;
         if (playing()) {
             player.displayClientMessage(Component.translatable("message.skybloom.busy"),true);
             return;
@@ -317,30 +319,34 @@ public final class LauncherEntity extends BlockEntity {
 
     void advance(ServerLevel world) {
         if (!playing()) return;
-        do {
-            int slot=queue[cursor++];
-            ItemStack stack=ammo.getItem(slot);
-            if (!(stack.getItem() instanceof CustomShell)) continue;
-            String json=CustomShell.read(stack);
-            ShellData shell;
-            try { shell=ShellData.parse(json); }
-            catch (RuntimeException invalid) { continue; }
-            var cue=LaunchCue.slot(capacity()==FiringOrder.SLOTS,slot,adjustable?yaw:0,adjustable?tilt:0,
-                shell.json(),order==FiringOrder.SALVO?0:(cursor-1)*interval);
-            cue.fire(world,muzzle());
-            ammo.removeItem(slot,1);
-            UUID owner=igniter==null ? loaders[slot] : igniter;
-            loaders[slot]=null;
-            shots++;
-            Progress.launch(world.getServer(),owner,json,igniter==null,capacity()==FiringOrder.SLOTS,adjustable,cue.tilt(),shots==FiringOrder.SLOTS);
-            if (traceLaunches) com.mojang.logging.LogUtils.getLogger().info(
-                "SkyBloomFireWorks launch tick={} source={} pos={} slot={} remaining={} tilt={} yaw={} order={}",
-                world.getGameTime(),capacity()==FiringOrder.SLOTS?"box":adjustable?"adjustable_tube":"tube",worldPosition,slot+1,
-                Integer.bitCount(mask()),cue.tilt(),cue.yaw(),order);
-        } while (playing() && order==FiringOrder.SALVO);
+        fireNext(world);
         syncDisplay();
         if (playing()) world.scheduleTick(worldPosition,getBlockState().getBlock(),interval);
         setChanged();
+    }
+
+    private void fireNext(ServerLevel world) {
+        int slot=queue[cursor++];
+        ItemStack stack=ammo.getItem(slot);
+        if (!(stack.getItem() instanceof CustomShell)) return;
+        String json=CustomShell.read(stack);
+        ShellData shell;
+        try { shell=ShellData.parse(json); }
+        catch (RuntimeException invalid) { return; }
+        var cue=LaunchCue.slot(capacity()==FiringOrder.SLOTS,slot,adjustable?yaw:0,adjustable?tilt:0,
+            shell.json(),(cursor-1)*interval);
+        cue.fire(world,muzzle(),worldPosition);
+        UUID owner=igniter==null ? loaders[slot] : igniter;
+        if (!creative()) {
+            ammo.removeItem(slot,1);
+            loaders[slot]=null;
+        }
+        shots++;
+        Progress.launch(world.getServer(),owner,json,igniter==null,capacity()==FiringOrder.SLOTS,adjustable,cue.tilt(),shots==FiringOrder.SLOTS);
+        if (traceLaunches) com.mojang.logging.LogUtils.getLogger().info(
+            "SkyBloomFireWorks launch tick={} source={} pos={} slot={} remaining={} tilt={} yaw={} order={}",
+            world.getGameTime(),capacity()==FiringOrder.SLOTS?"box":adjustable?"adjustable_tube":"tube",worldPosition,slot+1,
+            Integer.bitCount(mask()),cue.tilt(),cue.yaw(),order);
     }
 
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries) {
@@ -386,8 +392,9 @@ public final class LauncherEntity extends BlockEntity {
             FiringOrder.MIN_INTERVAL,FiringOrder.MAX_INTERVAL):FiringOrder.DEFAULT_INTERVAL;
         order=FiringOrder.from(tag.getInt("Order"));
         cursor=0;
-        queue=java.util.Arrays.stream(tag.getIntArray("Remaining"))
+        int[] remaining=java.util.Arrays.stream(tag.getIntArray("Remaining"))
             .filter(i->i>=0 && i<side*side).map(i->i/side*FiringOrder.SIDE+i%side).distinct().toArray();
+        queue=order.remaining(remaining,displayMask);
         igniter=tag.hasUUID("Igniter")?tag.getUUID("Igniter"):null;
         shots=tag.getInt("Shots");
         powered=tag.getBoolean("Powered");

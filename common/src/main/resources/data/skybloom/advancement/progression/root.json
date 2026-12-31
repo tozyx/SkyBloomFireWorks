@@ -10,7 +10,7 @@
       "translate": "advancement.skybloom.root.desc"
     },
     "announce_to_chat": false,
-    "background": "minecraft:textures/gui/advancements/backgrounds/end.png",
+    "background": "skybloom:textures/gui/advancements/backgrounds/night.png",
     "show_toast": false
   },
   "criteria": {

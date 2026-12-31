@@ -16,6 +16,7 @@ import com.tozyx.skybloom.item.FirecrackerItem;
 import com.tozyx.skybloom.item.SaltItem;
 
 import com.tozyx.skybloom.item.BloomItem;
+import com.tozyx.skybloom.launch.ShellFlights;
 import com.tozyx.skybloom.launch.*;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.flag.FeatureFlags;
@@ -81,18 +82,20 @@ public final class SkyBloomFabric implements ModInitializer {
             items.add(Registry.register(BuiltInRegistries.ITEM,ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,material),
                 new Item(new Item.Properties())));
         for (String id : BloomItem.TYPES) {
-            var item = Registry.register(BuiltInRegistries.ITEM,
+            Registry.register(BuiltInRegistries.ITEM,
                 ResourceLocation.fromNamespaceAndPath(SkyBloom.ID, id), new BloomItem(id));
-            if (id.equals("designer")) items.add(item);
         }
         Registry.register(BuiltInRegistries.ITEM,CustomShell.ID,new CustomShell());
         var tube = registerBlock("launch_tube",new LauncherBlock(false),items);
         var adjustable = registerBlock("adjustable_launch_tube",LauncherBlock.adjustableTube(),items);
         var box = registerBlock("firework_box",new LauncherBlock(true),items);
+        var creativeTube = registerBlock("creative_launch_tube",LauncherBlock.creative(false),items);
+        var creativeAdjustable = registerBlock("creative_adjustable_launch_tube",LauncherBlock.creativeAdjustableTube(),items);
+        var creativeBox = registerBlock("creative_firework_box",LauncherBlock.creative(true),items);
         var type = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"launcher"),
             net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder
-                .create(LauncherEntity::new,tube,adjustable,box).build());
+                .create(LauncherEntity::new,tube,adjustable,box,creativeTube,creativeAdjustable,creativeBox).build());
         LauncherEntity.type = ()->type;
         PayloadTypeRegistry.playC2S().register(LauncherMenu.Rename.TYPE,LauncherMenu.Rename.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(LauncherMenu.Rename.TYPE,
@@ -108,6 +111,13 @@ public final class SkyBloomFabric implements ModInitializer {
                 .displayItems((params, output) -> items.forEach(output::accept))
                 .build());
         PayloadTypeRegistry.playS2C().register(BloomItem.Launch.TYPE, BloomItem.Launch.CODEC);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_WORLD_TICK.register(ShellFlights::tick);
+        PayloadTypeRegistry.playS2C().register(ShellFlights.Impact.TYPE,ShellFlights.Impact.CODEC);
+        ShellFlights.sender=(world,pad,impact)->{
+            for (var player:PlayerLookup.around(world,pad,256))
+                if (ServerPlayNetworking.canSend(player,ShellFlights.Impact.TYPE))
+                    ServerPlayNetworking.send(player,impact);
+        };
         BloomItem.broadcast = (world, launch) -> {
             for (var player : PlayerLookup.around(world, launch.pad(), 256)) {
                 if (ServerPlayNetworking.canSend(player, BloomItem.Launch.TYPE))

@@ -1,6 +1,7 @@
 package com.tozyx.skybloom.client.render;
 
 import com.tozyx.skybloom.engine.Effect;
+import com.tozyx.skybloom.engine.WillowLaunch;
 import com.tozyx.skybloom.engine.EffectBatch;
 import com.tozyx.skybloom.engine.ParticleWorkers;
 import java.nio.FloatBuffer;
@@ -21,7 +22,10 @@ final class AsyncPacking implements AutoCloseable {
     // Owned by the producer. A skipped rendering frame never skips a simulation tick.
     static final class Replay implements EffectBatch.Entry {
         private final Supplier<Effect> factory;
-        private final double x,y,z;
+        private double x,y,z;
+        private volatile WillowLaunch.Impact pending;
+
+        void correct(WillowLaunch.Impact impact) { pending=impact; }
         private Effect effect;
         private int age;
 
@@ -32,6 +36,13 @@ final class AsyncPacking implements AutoCloseable {
 
         void advance(int to) {
             if (effect==null) effect=factory.get();
+            // Only the producer ever changes replay coordinates or particle state.
+            var hit=pending;
+            if (hit!=null) {
+                ((WillowLaunch)effect).impact(hit);
+                x-=hit.x(); y-=hit.y(); z-=hit.z();
+                pending=null;
+            }
             while (age<to) {
                 effect.tick(null);
                 age++;

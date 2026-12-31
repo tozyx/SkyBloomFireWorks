@@ -8,12 +8,12 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
-public record GameplayView(boolean table, double price, int unlocked, boolean salt,
+public record GameplayView(double price, int unlocked, boolean salt,
                            int completed, RankRules ranks, boolean gated, int boilTicks, int saltYield, int coastYield) implements CustomPacketPayload {
     public static final Type<GameplayView> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"gameplay_recipes"));
     public static final StreamCodec<RegistryFriendlyByteBuf, GameplayView> CODEC = StreamCodec.of(
         (buf,view) -> {
-            buf.writeBoolean(view.table);
+            buf.writeBoolean(true); // Keep the original table flag on the wire for older clients.
             buf.writeDouble(view.price);
             buf.writeVarInt(view.unlocked);
             buf.writeBoolean(view.salt);
@@ -26,18 +26,21 @@ public record GameplayView(boolean table, double price, int unlocked, boolean sa
             buf.writeByte(view.saltYield);
             buf.writeByte(view.coastYield);
         },
-        buf -> new GameplayView(buf.readBoolean(),buf.readDouble(),buf.readVarInt(),buf.readBoolean(),
-            buf.readUnsignedByte(),new RankRules(buf.readUnsignedByte(),buf.readUnsignedByte(),
-            buf.readUnsignedByte()),buf.readBoolean(),buf.readVarInt(),buf.readUnsignedByte(),buf.readUnsignedByte()));
+        buf -> {
+            buf.readBoolean(); // Legacy table flag.
+            return new GameplayView(buf.readDouble(),buf.readVarInt(),buf.readBoolean(),
+                buf.readUnsignedByte(),new RankRules(buf.readUnsignedByte(),buf.readUnsignedByte(),
+                buf.readUnsignedByte()),buf.readBoolean(),buf.readVarInt(),buf.readUnsignedByte(),buf.readUnsignedByte());
+        });
     public static BiConsumer<ServerPlayer,GameplayView> send;
-    public static GameplayView client = new GameplayView(true,1,Research.ALL,true,0,RankRules.DEFAULT,false,400,2,3);
+    public static GameplayView client = new GameplayView(1,Research.ALL,true,0,RankRules.DEFAULT,false,400,2,3);
 
     @Override public Type<GameplayView> type() { return TYPE; }
     public int rank() { return ranks.rank(completed); }
 
     public static void sync(ServerPlayer player) {
         var config = GameplayConfig.get();
-        send.accept(player,new GameplayView(config.table(),config.cost(),Progress.unlocked(player),
+        send.accept(player,new GameplayView(config.cost(),Progress.unlocked(player),
             config.enableSaltBoiling,Progress.count(player),config.rankRequirements,config.research(),
             config.saltBoilingTicks,config.saltYield,config.coastalSaltYield));
     }

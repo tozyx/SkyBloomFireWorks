@@ -18,13 +18,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public final class BloomItem extends Item {
-    public static final List<String> TYPES = List.of("willow", "peony", "saturn", "senrin", "crossette", "designer");
+    public static final List<String> TYPES = List.of("willow", "peony", "saturn", "senrin", "crossette");
     public static BiConsumer<ServerLevel, Launch> broadcast;
-    public static Runnable openEditor;
     private final String preset;
 
     public BloomItem(String preset) {
-        super(new Properties().stacksTo(preset.equals("designer") ? 1 : 64));
+        super(new Properties());
         this.preset = preset;
     }
 
@@ -66,10 +65,8 @@ public final class BloomItem extends Item {
 
     private InteractionResult activate(Level level, Player player, ItemStack stack, Vec3 pad) {
         if (player == null) return InteractionResult.PASS;
-        if (preset.equals("designer")) {
-            if (level.isClientSide) openEditor.run();
-        } else if (level instanceof ServerLevel server) {
-            broadcast.accept(server, new Launch(preset, pad, player.getYRot(), server.random.nextLong()));
+        if (level instanceof ServerLevel server) {
+            com.tozyx.skybloom.launch.ShellFlights.launch(server, new Launch(preset, pad, player.getYRot(), server.random.nextLong()),null);
             stack.consume(1, player);
             player.getCooldowns().addCooldown(this, 10);
         }

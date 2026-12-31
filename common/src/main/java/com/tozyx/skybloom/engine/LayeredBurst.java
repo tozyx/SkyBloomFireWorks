@@ -35,16 +35,41 @@ public final class LayeredBurst implements Effect {
             duration = Math.max(duration, g.start + layer.life() + layer.tailDuration());
             var child = layer.child();
             if (child == null) continue;
-            int t = child.at();
-            for (int i = 0; i < layer.count(); i += child.every()) {
-                boolean bee=layer.star()==ShellDesign.Star.bees;
-                compile(child.layers(), g.start + t,
-                    x + g.dx(i,t)*g.travel[t]+(bee?layer.beeRange()*StarMotion.bee(g.phases[i],t,0,0):0),
-                    y + g.dy(i,t)*g.travel[t]-g.drop[t]+(bee?layer.beeRange()*StarMotion.bee(g.phases[i],t,0,1):0),
-                    z + g.dz(i,t)*g.travel[t]+(bee?layer.beeRange()*StarMotion.bee(g.phases[i],t,0,2):0),
-                    rotation + (i / child.every()) * child.spinStep());
+            int t=child.at(), count=child.pointCount(layer.count());
+            Random selection=new Random(launchSeed ^ (groups.size()*0x632BE59BD9B4E019L));
+            var origins=g.origins(child,t,count,selection);
+            for (int j=0;j<count;j++) {
+                var origin=origins[j];
+                compile(child.layers(),g.start+t,x+origin.x,y+origin.y,z+origin.z,rotation+j*child.spinStep());
             }
         }
+    }
+
+    private record Origin(float x,float y,float z) {
+        float distanceSquared(Origin other) {
+            float a=x-other.x,b=y-other.y,c=z-other.z;
+            return a*a+b*b+c*c;
+        }
+    }
+
+    // Farthest-point sampling spreads bursts across irregular shapes without assuming
+    // that the order of the stars (notably willow branches) is spatially uniform.
+    private static Origin[] spread(Origin[] candidates,int count) {
+        var result=new Origin[count];
+        float[] nearest=new float[candidates.length];
+        java.util.Arrays.fill(nearest,Float.POSITIVE_INFINITY);
+        int pick=0;
+        for (int j=0;j<count;j++) {
+            Origin point=result[j]=candidates[pick];
+            nearest[pick]=-1;
+            float best=-1;
+            for (int i=0;i<candidates.length;i++) {
+                if (nearest[i]<0) continue;
+                nearest[i]=Math.min(nearest[i],point.distanceSquared(candidates[i]));
+                if (nearest[i]>best) { best=nearest[i]; pick=i; }
+            }
+        }
+        return result;
     }
 
     // Allocate the existing puff budget once, in proportion to visible star counts.
@@ -247,6 +272,54 @@ public final class LayeredBurst implements Effect {
         private float shift(int i,int t) {
             return (float)((vx[i]*cos+vz[i]*sin)*(rotationX[t]-1)-vy[i]*rotationY[t]);
         }
+        private Origin starOrigin(int i,int t) {
+            float a=dx(i,t)*travel[t], b=dy(i,t)*travel[t]-drop[t], c=dz(i,t)*travel[t];
+            if (layer.star()==ShellDesign.Star.bees) {
+                a+=layer.beeRange()*StarMotion.bee(phases[i],t,0,0);
+                b+=layer.beeRange()*StarMotion.bee(phases[i],t,0,1);
+                c+=layer.beeRange()*StarMotion.bee(phases[i],t,0,2);
+            }
+            return new Origin(a,b,c);
+        }
+
+        private Origin[] origins(ShellDesign.Split split,int t,int count,Random rng) {
+            int n=layer.count();
+            var result=new Origin[count];
+            if (split.every()!=null) {
+                for (int j=0;j<count;j++) result[j]=starOrigin(j*split.every(),t);
+                return result;
+            }
+            boolean randomize=split.distribution()==ShellDesign.Distribution.random;
+            if (split.placement()==ShellDesign.Placement.sphere) {
+                float radius=layer.speed()*travel[t];
+                for (int j=0;j<count;j++) {
+                    double up=1-2*(randomize?rng.nextDouble():(j+.5)/count);
+                    double angle=(randomize?rng.nextDouble()*Math.TAU:j*2.39996323)+Math.atan2(sin,cos);
+                    double r=radius*Math.sqrt(1-up*up);
+                    result[j]=new Origin((float)(r*Math.cos(angle)),(float)(radius*up)-drop[t],(float)(r*Math.sin(angle)));
+                }
+            } else if (randomize) {
+                int[] indices=new int[n];
+                for (int i=0;i<n;i++) indices[i]=i;
+                for (int j=0;j<count;j++) {
+                    int k=j+rng.nextInt(n-j);
+                    result[j]=starOrigin(indices[k],t);
+                    indices[k]=indices[j];
+                }
+            } else if (count==n || layer.shape()==ShellDesign.Shape.ring || layer.shape()==ShellDesign.Shape.fan) {
+                for (int j=0;j<count;j++) {
+                    int i=layer.shape()==ShellDesign.Shape.fan
+                        ? (count==1?n/2:Math.round(j*(n-1f)/(count-1))) : j*n/count;
+                    result[j]=starOrigin(i,t);
+                }
+            } else {
+                var candidates=new Origin[n];
+                for (int i=0;i<n;i++) candidates[i]=starOrigin(i,t);
+                return spread(candidates,count);
+            }
+            return result;
+        }
+
         private float dx(int i,int t) { return rotationX==null?vx[i]:vx[i]+(float)(shift(i,t)*cos); }
         private float dz(int i,int t) { return rotationX==null?vz[i]:vz[i]+(float)(shift(i,t)*sin); }
         private float dy(int i,int t) {

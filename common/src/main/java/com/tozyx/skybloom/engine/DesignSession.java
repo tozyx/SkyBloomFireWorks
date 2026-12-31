@@ -41,8 +41,9 @@ public final class DesignSession {
         }
     }
 
-    public void casing(ShellDesign.Casing style) {
-        if (style!=design().casing()) commit(new State(design().withCasing(style),state.path));
+    public void appearance(ShellDesign.Casing style,ShellDesign.Paper paper) {
+        if (style!=design().casing() || paper!=design().paper())
+            commit(new State(design().withAppearance(style,paper),state.path));
     }
 
     private void apply(State next) {
@@ -114,6 +115,17 @@ public final class DesignSession {
         edit.accept(node(root,state.path));
         save(root,state.path);
     }
+    public void splitSetting(String key,String value) {
+        var layer=row().layer();
+        change(o -> {
+            var child=o.getAsJsonObject("child");
+            child.remove("every");
+            child.addProperty("points",layer.child().pointCount(layer.count()));
+            if (key.equals("points")) child.addProperty(key,new java.math.BigDecimal(value).intValueExact());
+            else child.addProperty(key,value);
+        });
+    }
+
     public void changeSection(String key,Consumer<JsonObject> edit) {
         var root=json();
         edit.accept(root.getAsJsonObject(key));
@@ -122,12 +134,12 @@ public final class DesignSession {
 
     public void flash(ShellDesign.Flash flash) {
         var d = design();
-        commit(new State(new ShellDesign(d.version(), d.name(), d.seed(), d.layers(), flash,d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing()),state.path));
+        commit(new State(new ShellDesign(d.version(), d.name(), d.seed(), d.layers(), flash,d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing(),d.paper()),state.path));
     }
 
     public void metadata(String name, int seed) {
         var d=design();
-        commit(new State(new ShellDesign(1,name,seed,d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing()),state.path));
+        commit(new State(new ShellDesign(1,name,seed,d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing(),d.paper()),state.path));
     }
 
     private static JsonObject fresh(boolean child) {
@@ -156,7 +168,7 @@ public final class DesignSession {
             case "seed" -> Defaults.ROOT.get(key).getAsString();
             case "duration","brightness" -> Defaults.ROOT.getAsJsonObject("flash").get(key).getAsString();
             case "at" -> Integer.toString(Math.min(20,layer.life()));
-            case "every" -> Integer.toString(Math.ceilDiv(layer.count(),10));
+            case "points" -> Integer.toString(Math.min(layer.count(),10));
             case "spinStep" -> "0";
             default -> (row().depth()>0 && Defaults.CHILD.has(key) ? Defaults.CHILD : Defaults.LAYER).get(key).getAsString();
         };
@@ -193,18 +205,18 @@ public final class DesignSession {
             target.entrySet().clear();
             copy.entrySet().forEach(e->target.add(e.getKey(),e.getValue()));
         } else {
-            JsonArray children=childrenOf(target,row().layer.count());
+            JsonArray children=childrenOf(target,1);
             path.add(children.size());
             children.add(copy);
         }
         save(root,path);
     }
 
-    private JsonArray childrenOf(JsonObject layer,int every) {
+    private JsonArray childrenOf(JsonObject layer,int points) {
         if (!layer.has("child")) {
             var split=new JsonObject();
             split.addProperty("at",Math.min(20,row().layer.life()));
-            split.addProperty("every",every);
+            split.addProperty("points",points);
             split.add("layers",new JsonArray());
             layer.add("child",split);
         }
@@ -240,7 +252,7 @@ public final class DesignSession {
         JsonObject layer = group.get(i).getAsJsonObject();
         switch (action) {
             case CHILD -> {
-                var children = childrenOf(layer,Math.ceilDiv(row().layer.count(),10));
+                var children = childrenOf(layer,Math.min(row().layer.count(),10));
                 path.add(i);
                 path.add(children.size());
                 children.add(fresh(true));

@@ -18,6 +18,8 @@ import net.minecraft.world.level.block.Blocks;
 public final class BoxCaps implements BlockEntityRenderer<LauncherEntity> {
     public static final ResourceLocation EMPTY=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"block/tube_barrel");
     public static final ResourceLocation LOADED=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"block/tube_barrel_loaded");
+    public static final ResourceLocation CREATIVE_EMPTY=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"block/creative_tube_barrel");
+    public static final ResourceLocation CREATIVE_LOADED=ResourceLocation.fromNamespaceAndPath(SkyBloom.ID,"block/creative_tube_barrel_loaded");
     private final Function<ResourceLocation,BakedModel> lookup;
     private final BlockRenderDispatcher blocks;
 
@@ -26,7 +28,10 @@ public final class BoxCaps implements BlockEntityRenderer<LauncherEntity> {
         blocks=context.getBlockRenderDispatcher();
     }
 
-    public BakedModel barrelModel(boolean loaded) { return lookup.apply(loaded?LOADED:EMPTY); }
+    public BakedModel barrelModel(LauncherEntity entity,boolean loaded) {
+        if (entity.creative()) return lookup.apply(loaded?CREATIVE_LOADED:CREATIVE_EMPTY);
+        return lookup.apply(loaded?LOADED:EMPTY);
+    }
 
     public void preview(LauncherEntity entity,int yaw,int tilt,boolean loaded,PoseStack pose,MultiBufferSource buffers) {
         int light=net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
@@ -43,7 +48,7 @@ public final class BoxCaps implements BlockEntityRenderer<LauncherEntity> {
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
             pose.mulPose(Axis.XP.rotationDegrees(tilt));
             pose.translate(-.5,-LauncherEntity.PIVOT,-.5);
-            var model=barrelModel(loaded);
+            var model=barrelModel(entity,loaded);
             blocks.getModelRenderer().renderModel(pose.last(),buffers.getBuffer(RenderType.solid()),
                 entity.getBlockState(),model,1,1,1,light,overlay);
         } finally {

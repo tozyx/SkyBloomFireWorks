@@ -25,7 +25,7 @@ public final class SparklerItem extends Item {
         var stack=player.getItemInHand(hand);
         if (!world.isClientSide && start(stack)<0) {
             CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.putLong(START,world.getGameTime()));
-            world.playSound(null,player.blockPosition(),SoundEvents.FLINTANDSTEEL_USE,SoundSource.PLAYERS,.5f,1.5f);
+            world.playSound(null,player.blockPosition(),SoundEvents.FLINTANDSTEEL_USE,SoundSource.PLAYERS,.28f,1.12f);
         }
         return InteractionResultHolder.sidedSuccess(stack,world.isClientSide);
     }
@@ -38,8 +38,6 @@ public final class SparklerItem extends Item {
         if (age>=BURN || age<0) {
             CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.remove(START));
             if (!(owner instanceof Player p && p.isCreative())) stack.shrink(1);
-        } else if (age%12==4 && owner instanceof Player p && (selected || p.getOffhandItem()==stack)) {
-            world.playSound(null,p.blockPosition(),SoundEvents.FIRE_EXTINGUISH,SoundSource.PLAYERS,.035f,1.95f);
         }
     }
 }

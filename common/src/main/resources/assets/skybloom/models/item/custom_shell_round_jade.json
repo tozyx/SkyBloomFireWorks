@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "skybloom:item/custom_shell_round_jade",
+    "layer1": "skybloom:item/custom_shell_round_band"
+  }
+}

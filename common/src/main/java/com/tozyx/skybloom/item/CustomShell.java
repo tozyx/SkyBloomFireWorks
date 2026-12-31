@@ -34,16 +34,17 @@ public final class CustomShell extends Item {
         return layer == 1 ? 0xff000000 | DyedItemColor.getOrDefault(stack,0xc02e26) : -1;
     }
 
-    public static ItemStack icon(ShellDesign.Casing casing,int rgb) {
+    public static ItemStack icon(ShellDesign.Casing casing,ShellDesign.Paper paper,int rgb) {
         var stack = new ItemStack(BuiltInRegistries.ITEM.get(ID));
-        if (casing.model != 0)
-            stack.set(DataComponents.CUSTOM_MODEL_DATA,new CustomModelData(casing.model));
+        int model=paper.model(casing);
+        if (model != 0)
+            stack.set(DataComponents.CUSTOM_MODEL_DATA,new CustomModelData(model));
         stack.set(DataComponents.DYED_COLOR,new DyedItemColor(rgb,false));
         return stack;
     }
 
     public static ItemStack create(ShellDesign design,ShellData data,int count) {
-        var result = icon(design.casing(),FlameColor.bandRgb(design));
+        var result = icon(design.casing(),design.paper(),FlameColor.bandRgb(design));
         result.setCount(count);
         var tag = new CompoundTag();
         tag.putString("design",data.json());
@@ -86,7 +87,7 @@ public final class CustomShell extends Item {
         public void apply(ServerPlayer player) {
             if (player.isSpectator() || !player.isAlive() || player.level().isClientSide) return;
             var config = GameplayConfig.get();
-            if (!player.isCreative() && config.table() && (!(player.containerMenu instanceof TableMenu menu) || !menu.stillValid(player))) {
+            if (!(player.containerMenu instanceof TableMenu menu) || !menu.stillValid(player)) {
                 player.displayClientMessage(Component.translatable("message.skybloom.table"),false);
                 return;
             }

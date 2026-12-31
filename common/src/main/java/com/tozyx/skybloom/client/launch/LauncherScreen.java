@@ -87,13 +87,13 @@ public final class LauncherScreen extends AbstractContainerScreen<LauncherMenu> 
     }
 
     private void sendInterval(int ticks) {
-        if (menu.order()!=FiringOrder.SALVO && ticks!=menu.interval()
+        if (ticks!=menu.interval()
                 && ticks>=FiringOrder.MIN_INTERVAL && ticks<=FiringOrder.MAX_INTERVAL)
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId,ticks-FiringOrder.MIN_INTERVAL);
     }
 
     private boolean overInterval(double x,double y) {
-        return menu.count==LauncherMenu.BOX_SLOTS && !menu.sealed() && menu.order()!=FiringOrder.SALVO
+        return menu.count==LauncherMenu.BOX_SLOTS && !menu.sealed()
             && x>=leftPos+FIELD_X && x<leftPos+FIELD_X+FIELD_W
             && y>=topPos+FIELD_Y && y<topPos+FIELD_Y+FIELD_H;
     }
@@ -162,10 +162,8 @@ public final class LauncherScreen extends AbstractContainerScreen<LauncherMenu> 
             order.active=editable;
             fill.active=editable && menu.getSlot(selected).hasItem();
             order.setMessage(Component.literal(tr("launcher.order",tr(menu.order().label))));
-            boolean timed=menu.order()!=FiringOrder.SALVO;
-            if (!timed) dragging=false;
-            minus.active=editable && timed && menu.interval()>FiringOrder.MIN_INTERVAL;
-            plus.active=editable && timed && menu.interval()<FiringOrder.MAX_INTERVAL;
+            minus.active=editable && menu.interval()>FiringOrder.MIN_INTERVAL;
+            plus.active=editable && menu.interval()<FiringOrder.MAX_INTERVAL;
         }
         super.render(g,mx,my,partial);
         renderTooltip(g,mx,my);
@@ -249,17 +247,13 @@ public final class LauncherScreen extends AbstractContainerScreen<LauncherMenu> 
         if (menu.adjustable()) previewTube(g,x+32,y+20,84);
         if (menu.count==LauncherMenu.BOX_SLOTS) {
             int a=x+FIELD_X,b=y+FIELD_Y;
-            boolean timed=menu.order()!=FiringOrder.SALVO;
             boolean active=dragging || overInterval(mx,my);
             int ticks=dragging?previewTicks:menu.interval();
             bevel(g,a,b,FIELD_W,FIELD_H,active?0xffffffff:0xff373737,0xffffffff,0xff242424);
-            if (timed) {
-                int width=(FIELD_W-2)*(ticks-FiringOrder.MIN_INTERVAL)/(FiringOrder.MAX_INTERVAL-FiringOrder.MIN_INTERVAL);
-                if (width>0) g.fill(a+1,b+1,a+1+width,b+FIELD_H-1,active?0xff52678d:0xff464f63);
-            }
-            String label=timed?tr("launcher.timing",String.format(java.util.Locale.ROOT,"%.2f",ticks/20.0)):
-                tr("launcher.together");
-            g.drawCenteredString(font,label,a+FIELD_W/2,b+5,timed?0xffffffff:0xffaaaaaa);
+            int width=(FIELD_W-2)*(ticks-FiringOrder.MIN_INTERVAL)/(FiringOrder.MAX_INTERVAL-FiringOrder.MIN_INTERVAL);
+            if (width>0) g.fill(a+1,b+1,a+1+width,b+FIELD_H-1,active?0xff52678d:0xff464f63);
+            String label=tr("launcher.timing",String.format(java.util.Locale.ROOT,"%.2f",ticks/20.0));
+            g.drawCenteredString(font,label,a+FIELD_W/2,b+5,0xffffffff);
         }
     }
 

@@ -82,6 +82,8 @@ public final class SkyBloomNeoForgeClient {
             new ModelResourceLocation(id,ModelResourceLocation.STANDALONE_VARIANT)));
         event.register(new ModelResourceLocation(BoxCaps.EMPTY,ModelResourceLocation.STANDALONE_VARIANT));
         event.register(new ModelResourceLocation(BoxCaps.LOADED,ModelResourceLocation.STANDALONE_VARIANT));
+        event.register(new ModelResourceLocation(BoxCaps.CREATIVE_EMPTY,ModelResourceLocation.STANDALONE_VARIANT));
+        event.register(new ModelResourceLocation(BoxCaps.CREATIVE_LOADED,ModelResourceLocation.STANDALONE_VARIANT));
     }
 
     @SubscribeEvent
@@ -93,7 +95,7 @@ public final class SkyBloomNeoForgeClient {
 
     @SubscribeEvent
     public static void screens(RegisterMenuScreensEvent event) {
-        event.register(TableMenu.type.get(),DesignerScreen.TableScreen::new);
+        event.register(TableMenu.type.get(),DesignerScreen::new);
         event.register(LauncherMenu.tube.get(),LauncherScreen::new);
         event.register(LauncherMenu.box.get(),LauncherScreen::new);
     }
@@ -108,8 +110,8 @@ public final class SkyBloomNeoForgeClient {
         LauncherItem.shift=net.minecraft.client.gui.screens.Screen::hasShiftDown;
         LauncherMenu.sendRename = PacketDistributor::sendToServer;
         GuideBook.open = GuideInput::home;
-        BloomItem.openEditor = DesignerScreen::open;
         SkyBloomNeoForge.receive = Preview::receive;
+        SkyBloomNeoForge.impactReceiver = Preview::impact;
     }
 
     @SubscribeEvent

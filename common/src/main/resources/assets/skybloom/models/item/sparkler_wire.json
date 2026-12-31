@@ -2,7 +2,8 @@
   "parent": "minecraft:block/block",
   "textures": {
     "0": "skybloom:item/sparkler",
-    "particle": "#0"
+    "particle": "#0",
+    "char": "minecraft:block/coal_block"
   },
   "elements": [
     {
@@ -13,14 +14,14 @@
       ],
       "to": [
         8.15,
-        15,
+        6,
         8.15
       ],
       "faces": {
         "north": {
           "uv": [
             0,
-            1.1,
+            9,
             0.5,
             12
           ],
@@ -29,7 +30,7 @@
         "east": {
           "uv": [
             1,
-            1.1,
+            9,
             1.5,
             12
           ],
@@ -38,7 +39,7 @@
         "south": {
           "uv": [
             2,
-            1.1,
+            9,
             2.5,
             12
           ],
@@ -47,18 +48,9 @@
         "west": {
           "uv": [
             3,
-            1.1,
+            9,
             3.5,
             12
-          ],
-          "texture": "#0"
-        },
-        "up": {
-          "uv": [
-            8.5,
-            2.5,
-            8.0,
-            2.0
           ],
           "texture": "#0"
         },
@@ -70,6 +62,65 @@
             3.0
           ],
           "texture": "#0"
+        }
+      }
+    },
+    {
+      "from": [
+        7.85,
+        6,
+        7.85
+      ],
+      "to": [
+        8.15,
+        15,
+        8.15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            0,
+            3,
+            16
+          ],
+          "texture": "#char"
+        },
+        "east": {
+          "uv": [
+            7,
+            16,
+            5,
+            0
+          ],
+          "texture": "#char"
+        },
+        "south": {
+          "uv": [
+            9,
+            0,
+            11,
+            16
+          ],
+          "texture": "#char"
+        },
+        "west": {
+          "uv": [
+            15,
+            16,
+            13,
+            0
+          ],
+          "texture": "#char"
+        },
+        "up": {
+          "uv": [
+            7,
+            5,
+            9,
+            7
+          ],
+          "texture": "#char"
         }
       }
     }

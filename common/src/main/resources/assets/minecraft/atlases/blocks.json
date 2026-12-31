@@ -1,0 +1,33 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:paletted_permutations",
+      "textures": [
+        "skybloom:item/custom_shell",
+        "skybloom:item/custom_shell_round",
+        "skybloom:item/custom_shell_square"
+      ],
+      "palette_key": "skybloom:palette/paper",
+      "permutations": {
+        "scarlet": "skybloom:palette/scarlet",
+        "gold": "skybloom:palette/gold",
+        "jade": "skybloom:palette/jade",
+        "azure": "skybloom:palette/azure",
+        "violet": "skybloom:palette/violet",
+        "rose": "skybloom:palette/rose",
+        "pearl": "skybloom:palette/pearl"
+      }
+    },
+    {
+      "type": "minecraft:paletted_permutations",
+      "textures": [
+        "skybloom:block/launch_tube",
+        "skybloom:block/firework_box"
+      ],
+      "palette_key": "skybloom:palette/launcher_key",
+      "permutations": {
+        "creative": "skybloom:palette/launcher_violet"
+      }
+    }
+  ]
+}

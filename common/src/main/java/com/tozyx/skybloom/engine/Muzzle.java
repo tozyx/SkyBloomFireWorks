@@ -6,7 +6,10 @@ import java.util.Random;
 final class Muzzle {
     private static final int SPARKS=8;
     static final int POINTS=SPARKS+1, PUFFS=3, DURATION=76;
-    private final float x,y,z,ax,ay,az;
+    private float x,y,z;
+    private final float ax,ay,az;
+
+    void shift(float dx,float dy,float dz) { x+=dx; y+=dy; z+=dz; }
     private final float[] vx=new float[SPARKS],vy=new float[SPARKS],vz=new float[SPARKS],life=new float[SPARKS];
 
     Muzzle(long seed,float x,float y,float z,float slopeX,float slopeZ) {

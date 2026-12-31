@@ -7,36 +7,6 @@
   "overrides": [
     {
       "predicate": {
-        "custom_model_data": 1
-      },
-      "model": "skybloom:item/custom_shell_white"
-    },
-    {
-      "predicate": {
-        "custom_model_data": 2
-      },
-      "model": "skybloom:item/custom_shell_black"
-    },
-    {
-      "predicate": {
-        "custom_model_data": 3
-      },
-      "model": "skybloom:item/custom_shell_vermilion"
-    },
-    {
-      "predicate": {
-        "custom_model_data": 4
-      },
-      "model": "skybloom:item/custom_shell_rope"
-    },
-    {
-      "predicate": {
-        "custom_model_data": 5
-      },
-      "model": "skybloom:item/custom_shell_cylinder"
-    },
-    {
-      "predicate": {
         "custom_model_data": 6
       },
       "model": "skybloom:item/custom_shell_round"
@@ -46,6 +16,132 @@
         "custom_model_data": 7
       },
       "model": "skybloom:item/custom_shell_square"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 10
+      },
+      "model": "skybloom:item/custom_shell_scarlet"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 16
+      },
+      "model": "skybloom:item/custom_shell_round_scarlet"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 17
+      },
+      "model": "skybloom:item/custom_shell_square_scarlet"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 20
+      },
+      "model": "skybloom:item/custom_shell_gold"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 26
+      },
+      "model": "skybloom:item/custom_shell_round_gold"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 27
+      },
+      "model": "skybloom:item/custom_shell_square_gold"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 30
+      },
+      "model": "skybloom:item/custom_shell_jade"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 36
+      },
+      "model": "skybloom:item/custom_shell_round_jade"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 37
+      },
+      "model": "skybloom:item/custom_shell_square_jade"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 40
+      },
+      "model": "skybloom:item/custom_shell_azure"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 46
+      },
+      "model": "skybloom:item/custom_shell_round_azure"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 47
+      },
+      "model": "skybloom:item/custom_shell_square_azure"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 50
+      },
+      "model": "skybloom:item/custom_shell_violet"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 56
+      },
+      "model": "skybloom:item/custom_shell_round_violet"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 57
+      },
+      "model": "skybloom:item/custom_shell_square_violet"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 60
+      },
+      "model": "skybloom:item/custom_shell_rose"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 66
+      },
+      "model": "skybloom:item/custom_shell_round_rose"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 67
+      },
+      "model": "skybloom:item/custom_shell_square_rose"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 70
+      },
+      "model": "skybloom:item/custom_shell_pearl"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 76
+      },
+      "model": "skybloom:item/custom_shell_round_pearl"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 77
+      },
+      "model": "skybloom:item/custom_shell_square_pearl"
     }
   ]
 }

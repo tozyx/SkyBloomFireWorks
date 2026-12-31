@@ -13,7 +13,6 @@ public final class GameplayConfig {
     private static Path file;
 
     public String mode = "standard";
-    public boolean requireFireworkTable = true;
     public boolean consumeMaterials = true;
     public boolean enableResearch = true;
     public RankRules rankRequirements = RankRules.DEFAULT;
@@ -25,7 +24,6 @@ public final class GameplayConfig {
     public int coastalSaltYield = 3;
 
     public static GameplayConfig get() { return current; }
-    public boolean table() { return requireFireworkTable && !mode.equals("free"); }
     public boolean research() { return enableResearch && !mode.equals("free") && !mode.equals("light"); }
     public double cost() {
         if (!consumeMaterials || mode.equals("free")) return 0;

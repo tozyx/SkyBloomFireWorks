@@ -86,6 +86,7 @@ public final class LauncherMenu extends AbstractContainerMenu {
 
     @Override public boolean stillValid(Player p) {
         return entity==null || (!entity.isRemoved() && entity.sealed()==initiallySealed && !entity.playing() && entity.getLevel()==p.level()
+            && (!entity.creative() || p.isCreative())
             && p.canInteractWithBlock(entity.getBlockPos(),4) && !p.isSpectator());
     }
 
@@ -137,7 +138,6 @@ public final class LauncherMenu extends AbstractContainerMenu {
         } else if (count!=BOX_SLOTS) {
             return false;
         } else if (id<=FiringOrder.MAX_INTERVAL-FiringOrder.MIN_INTERVAL) {
-            if (entity.order==FiringOrder.SALVO) return false;
             entity.interval=FiringOrder.MIN_INTERVAL+id;
         } else if (id==ORDER) {
             var modes=FiringOrder.values();

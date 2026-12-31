@@ -7,16 +7,35 @@ import java.util.Set;
 
 /** Versioned editor model. All lengths use blocks and all times use game ticks. */
 public record ShellDesign(int version, String name, int seed, List<Layer> layers, Flash flash,
-                          Launch launch, Smoke launchSmoke, Smoke burstSmoke, Casing casing) {
+                          Launch launch, Smoke launchSmoke, Smoke burstSmoke, Casing casing, Paper paper) {
     public enum Casing {
-        kraft(0), white(1), black(2), vermilion(3), rope(4), cylinder(5), round(6), square(7);
+        cylinder(0), round(6), square(7);
 
         public final int model;
         Casing(int model) { this.model = model; }
     }
 
-    public ShellDesign withCasing(Casing style) {
-        return new ShellDesign(version,name,seed,layers,flash,launch,launchSmoke,burstSmoke,style);
+    public enum Paper {
+        natural(0,0xc78850), scarlet(10,0xe74335), gold(20,0xf2b72f), jade(30,0x31b887),
+        azure(40,0x389ee7), violet(50,0x9666df), rose(60,0xef79a4), pearl(70,0xe8dfce);
+
+        public final int rgb;
+        private final int base;
+        Paper(int base,int rgb) { this.base=base; this.rgb=rgb; }
+
+        // Keep the original model IDs for unpainted shells.
+        public int model(Casing casing) { return base+casing.model; }
+    }
+
+    private static Casing readCasing(String name) {
+        return switch (name) {
+            case "kraft","white","black","vermilion","rope" -> Casing.cylinder;
+            default -> Casing.valueOf(name);
+        };
+    }
+
+    public ShellDesign withAppearance(Casing style,Paper color) {
+        return new ShellDesign(version,name,seed,layers,flash,launch,launchSmoke,burstSmoke,style,color);
     }
 
     public enum Path { straight, spiral, doubleHelix, sway }
@@ -99,8 +118,13 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
     }
     public enum Shape { sphere, ring, cross, palm, fan, cluster, pinwheel, canopy, fountain, nebula }
     public enum Star { plain, willow, twinkle, bees, colorShift, crackle }
-    public record Split(int at, int every, float spinStep, List<Layer> layers) {
+    public enum Distribution { uniform, random }
+    public enum Placement { parent, sphere }
+    // Keep the stride only for legacy designs so loading and saving preserves their exact stars.
+    public record Split(int at, Integer every, Integer points, Distribution distribution, Placement placement,
+                        float spinStep, List<Layer> layers) {
         public Split { layers = List.copyOf(layers); }
+        public int pointCount(int stars) { return points!=null ? points : Math.ceilDiv(stars,every); }
     }
     public enum Blend { linear, smooth, step }
     public record Point(float time,float value) {
@@ -277,7 +301,7 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
             throw new IllegalArgumentException("Expected version 1 and name (1..80 characters)");
         if (launch==null || launchSmoke==null || burstSmoke==null)
             throw new IllegalArgumentException("Missing launch or smoke");
-        if (casing == null) throw new IllegalArgumentException("Missing casing");
+        if (casing == null || paper == null) throw new IllegalArgumentException("Missing casing");
         if (flash == null) throw new IllegalArgumentException("Missing flash");
         check(layers, 1, 1, new long[2]);
     }
@@ -324,8 +348,9 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
             if (l.child != null) {
                 range("child.at", l.child.at, 1, l.life);
                 range("child.spinStep", l.child.spinStep, -360, 360);
-                range("child.every", l.child.every, 1, l.count);
-                check(l.child.layers, depth + 1, copies * ((l.count - 1) / l.child.every + 1), costs);
+                if (l.child.every!=null) range("child.every",l.child.every,1,l.count);
+                else range("child.points",l.child.points,1,l.count);
+                check(l.child.layers, depth + 1, copies * l.child.pointCount(l.count), costs);
             }
         }
     }
@@ -388,8 +413,15 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
             Split split = null;
             if (o.has("child")) {
                 var child = o.getAsJsonObject("child");
-                fields(child,"at","every","spinStep","layers");
-                split = new Split(integer(child,"at",0), integer(child,"every",1), (float) number(child,"spinStep",0), readLayers(array(child,"layers"),depth+1));
+                fields(child,"at","every","points","distribution","placement","spinStep","layers");
+                boolean modern=child.has("points");
+                if (modern && child.has("every") || !modern && (child.has("distribution") || child.has("placement")))
+                    throw new IllegalArgumentException("Use points instead of every for configurable splits");
+                split = new Split(integer(child,"at",0),modern?null:integer(child,"every",1),
+                    modern?integer(child,"points",0):null,
+                    modern?(child.has("distribution")?Distribution.valueOf(text(child.get("distribution"),"distribution")):Distribution.uniform):null,
+                    modern?(child.has("placement")?Placement.valueOf(text(child.get("placement"),"placement")):Placement.parent):null,
+                    (float)number(child,"spinStep",0),readLayers(array(child,"layers"),depth+1));
             }
             String shape=text(o.get("shape"),"shape");
             Star star=o.has("star")?Star.valueOf(text(o.get("star"),"star")):Star.plain;
@@ -435,7 +467,7 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
 
     public static ShellDesign parse(String json) {
         var o = JsonParser.parseString(json).getAsJsonObject();
-        fields(o,"version","name","seed","layers","flash","launch","launchSmoke","burstSmoke","casing");
+        fields(o,"version","name","seed","layers","flash","launch","launchSmoke","burstSmoke","casing","paper","band"); // Ignore the obsolete manual band setting.
         Flash flash = Flash.DEFAULT;
         if (o.has("flash")) {
             if (!o.get("flash").isJsonObject()) throw new IllegalArgumentException("Expected flash object");
@@ -447,6 +479,7 @@ public record ShellDesign(int version, String name, int seed, List<Layer> layers
         return new ShellDesign(integer(o,"version",0), text(o.get("name"),"name"),
             integer(o,"seed",42), readLayers(array(o,"layers"),1), flash, readLaunch(o),
             readSmoke(o,"launchSmoke",Smoke.LIFT), readSmoke(o,"burstSmoke",Smoke.BURST),
-            o.has("casing") ? Casing.valueOf(text(o.get("casing"),"casing")) : Casing.kraft);
+            o.has("casing") ? readCasing(text(o.get("casing"),"casing")) : Casing.cylinder,
+            o.has("paper") ? Paper.valueOf(text(o.get("paper"),"paper")) : Paper.natural);
     }
 }

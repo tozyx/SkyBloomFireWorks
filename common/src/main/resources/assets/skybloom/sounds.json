@@ -1,0 +1,171 @@
+{
+  "fx.lift.tube": {
+    "replace": true,
+    "sounds": [
+      "skybloom:test/mine_001",
+      "skybloom:test/mine_003",
+      "skybloom:test/mine_004"
+    ]
+  },
+  "fx.lift.box": {
+    "replace": true,
+    "sounds": [
+      "skybloom:test/shell_launch_002",
+      "skybloom:test/shell_launch_003",
+      "skybloom:test/shell_launch_004"
+    ]
+  },
+  "fx.lift.small": {
+    "replace": true,
+    "sounds": [
+      "skybloom:test/shell_launch_002",
+      "skybloom:test/shell_launch_003",
+      "skybloom:test/shell_launch_004"
+    ]
+  },
+  "fx.lift.medium": {
+    "replace": true,
+    "sounds": [
+      "skybloom:test/mine_001",
+      "skybloom:test/mine_003",
+      "skybloom:test/mine_004"
+    ]
+  },
+  "fx.lift.large": {
+    "replace": true,
+    "sounds": [
+      "skybloom:test/mine_001",
+      "skybloom:test/mine_003",
+      "skybloom:test/mine_004"
+    ]
+  },
+  "fx.flight": {
+    "replace": true,
+    "sounds": [
+      "skybloom:test/flight1",
+      "skybloom:test/flight2"
+    ]
+  },
+  "fx.spray.loop": {
+    "replace": true,
+    "sounds": [
+      "skybloom:test/spray1",
+      "skybloom:test/spray2"
+    ]
+  },
+  "fx.sparkler.loop": {
+    "replace": true,
+    "sounds": [
+      "skybloom:test/sparkler1",
+      "skybloom:test/sparkler2"
+    ]
+  },
+  "fx.burst.small": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.burst",
+    "sounds": [
+      "skybloom:burst/blast_01",
+      "skybloom:burst/blast_02",
+      "skybloom:burst/blast_03",
+      "skybloom:burst/blast_04",
+      "skybloom:burst/blast_05"
+    ]
+  },
+  "fx.burst.small_far": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.burst",
+    "sounds": [
+      "skybloom:burst/blast_far_01",
+      "skybloom:burst/blast_far_02",
+      "skybloom:burst/blast_far_03",
+      "skybloom:burst/blast_far_04",
+      "skybloom:burst/blast_far_05"
+    ]
+  },
+  "fx.burst.medium": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.burst",
+    "sounds": [
+      "skybloom:burst/blast_01",
+      "skybloom:burst/blast_02",
+      "skybloom:burst/blast_03",
+      "skybloom:burst/blast_04",
+      "skybloom:burst/blast_05"
+    ]
+  },
+  "fx.burst.medium_far": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.burst",
+    "sounds": [
+      "skybloom:burst/blast_far_01",
+      "skybloom:burst/blast_far_02",
+      "skybloom:burst/blast_far_03",
+      "skybloom:burst/blast_far_04",
+      "skybloom:burst/blast_far_05"
+    ]
+  },
+  "fx.burst.large": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.burst",
+    "sounds": [
+      "skybloom:burst/large_blast_01",
+      "skybloom:burst/large_blast_02",
+      "skybloom:burst/large_blast_03",
+      "skybloom:burst/large_blast_04",
+      "skybloom:burst/large_blast_05",
+      "skybloom:burst/large_blast_06"
+    ]
+  },
+  "fx.burst.large_far": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.burst",
+    "sounds": [
+      "skybloom:burst/large_blast_far_01",
+      "skybloom:burst/large_blast_far_02",
+      "skybloom:burst/large_blast_far_03"
+    ]
+  },
+  "fx.burst.grand": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.burst",
+    "sounds": [
+      "skybloom:burst/large_blast_01",
+      "skybloom:burst/large_blast_02",
+      "skybloom:burst/large_blast_03",
+      "skybloom:burst/large_blast_04",
+      "skybloom:burst/large_blast_05",
+      "skybloom:burst/large_blast_06"
+    ]
+  },
+  "fx.burst.grand_far": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.burst",
+    "sounds": [
+      "skybloom:burst/large_blast_far_01",
+      "skybloom:burst/large_blast_far_02",
+      "skybloom:burst/large_blast_far_03"
+    ]
+  },
+  "fx.crackle": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.crackle",
+    "sounds": [
+      "skybloom:crackle/twinkle_01",
+      "skybloom:crackle/twinkle_02",
+      "skybloom:crackle/twinkle_03",
+      "skybloom:crackle/twinkle_04",
+      "skybloom:crackle/twinkle_05"
+    ]
+  },
+  "fx.crackle_far": {
+    "replace": true,
+    "subtitle": "subtitles.skybloom.crackle",
+    "sounds": [
+      "skybloom:crackle/twinkle_far_01",
+      "skybloom:crackle/twinkle_far_02",
+      "skybloom:crackle/twinkle_far_03",
+      "skybloom:crackle/twinkle_far_04",
+      "skybloom:crackle/twinkle_far_05"
+    ]
+  }
+}

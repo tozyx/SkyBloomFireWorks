@@ -1,11 +1,11 @@
 package com.tozyx.skybloom.engine;
 
 /** Both strands and their smoke follow one gently displaced centerline. */
-final class LiftPath {
+public final class LiftPath {
     private final ShellDesign.Launch launch;
     private final float[] x,z;
 
-    LiftPath(ShellDesign.Launch launch,long seed) {
+    public LiftPath(ShellDesign.Launch launch,long seed) {
         this.launch=launch;
         int n=launch.ticks();
         x=new float[n+1];
@@ -27,7 +27,7 @@ final class LiftPath {
         return 2*(a+(b-a)*f*f*(3-2*f))-1;
     }
 
-    float offset(float time,boolean depth,int strand) {
+    public float offset(float time,boolean depth,int strand) {
         float[] table=depth ? z : x;
         if (time<=0 || time>=table.length-1) return 0;
         int t=(int)time;

@@ -19,8 +19,10 @@ public final class LauncherBlock extends Block implements EntityBlock {
     private static final MapCodec<LauncherBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
         instance.group(propertiesCodec(),com.mojang.serialization.Codec.BOOL.fieldOf("box")
             .forGetter((LauncherBlock b)->b.box),com.mojang.serialization.Codec.BOOL.optionalFieldOf("adjustable",false)
-            .forGetter((LauncherBlock b)->b.adjustable)).apply(instance,LauncherBlock::new));
-    final boolean box, adjustable;
+            .forGetter((LauncherBlock b)->b.adjustable),com.mojang.serialization.Codec.BOOL.optionalFieldOf("creative",false)
+            .forGetter((LauncherBlock b)->b.creative)).apply(instance,LauncherBlock::new));
+    final boolean box, adjustable, creative;
+    public boolean isBox() { return box; }
     static final net.minecraft.world.level.block.state.properties.BooleanProperty LOADED =
         net.minecraft.world.level.block.state.properties.BooleanProperty.create("loaded");
 
@@ -41,21 +43,26 @@ public final class LauncherBlock extends Block implements EntityBlock {
         return box?BOX_SHAPE:TUBE_SHAPE;
     }
 
-    public LauncherBlock(boolean box) { this(box,false); }
+    public LauncherBlock(boolean box) { this(box,false,false); }
 
-    public static LauncherBlock adjustableTube() { return new LauncherBlock(false,true); }
+    public static LauncherBlock adjustableTube() { return new LauncherBlock(false,true,false); }
 
-    private LauncherBlock(boolean box,boolean adjustable) {
+    public static LauncherBlock creativeAdjustableTube() { return new LauncherBlock(false,true,true); }
+
+    public static LauncherBlock creative(boolean box) { return new LauncherBlock(box,false,true); }
+
+    private LauncherBlock(boolean box,boolean adjustable,boolean creative) {
         // Tubes remain faster to mine with a pickaxe, but a bare hand must recover the loaded item.
         this((box ? Properties.ofFullCopy(Blocks.BARREL) :
             Properties.of().mapColor(net.minecraft.world.level.material.MapColor.STONE)).strength(2).noOcclusion()
-            .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK),box,adjustable);
+            .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK),box,adjustable,creative);
     }
 
-    private LauncherBlock(Properties properties,boolean box,boolean adjustable) {
+    private LauncherBlock(Properties properties,boolean box,boolean adjustable,boolean creative) {
         super(adjustable?properties.dynamicShape():properties);
         registerDefaultState(stateDefinition.any().setValue(LOADED,false).setValue(SEALED,false));
         this.box=box;
+        this.creative=creative;
         this.adjustable=adjustable && !box;
     }
     @Override protected MapCodec<LauncherBlock> codec() { return CODEC; }

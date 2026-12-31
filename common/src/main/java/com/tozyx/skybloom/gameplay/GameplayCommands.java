@@ -20,23 +20,16 @@ public final class GameplayCommands {
         dispatcher.register(literal(SkyBloom.ID)
             .then(literal("stats")
                 .executes(ctx -> stats(ctx.getSource(),ctx.getSource().getPlayerOrException()))
-                .then(argument("player",EntityArgument.player()).requires(s -> s.hasPermission(2))
+                .then(argument("player",EntityArgument.player()).requires(s -> s.hasPermission(SkyBloom.OP_LEVEL))
                     .executes(ctx -> stats(ctx.getSource(),EntityArgument.getPlayer(ctx,"player")))))
-            .then(literal("research")
-                .then(literal("list")
-                    .executes(ctx -> list(ctx.getSource(),ctx.getSource().getPlayerOrException()))
-                    .then(argument("player",EntityArgument.player()).requires(s -> s.hasPermission(2))
-                        .executes(ctx -> list(ctx.getSource(),EntityArgument.getPlayer(ctx,"player")))))
-                .then(change("grant",true)).then(change("revoke",false))
-                .then(literal("reset").requires(s -> s.hasPermission(2))
-                    .then(argument("player",EntityArgument.player()).executes(ctx ->
-                        update(ctx.getSource(),EntityArgument.getPlayer(ctx,"player"),"all",false)))))
-            .then(literal("gameplay").requires(s -> s.hasPermission(2))
-                .then(literal("reload").executes(ctx -> reload(ctx.getSource())))));
+            .then(literal("research").requires(s -> s.hasPermission(SkyBloom.OP_LEVEL))
+                .then(change("grant",true)).then(change("revoke",false)))
+            .then(literal("reload").requires(s -> s.hasPermission(SkyBloom.OP_LEVEL))
+                .executes(ctx -> reload(ctx.getSource()))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> change(String action, boolean grant) {
-        return literal(action).requires(s -> s.hasPermission(2))
+        return literal(action)
             .then(argument("player",EntityArgument.player())
                 .then(argument("id",StringArgumentType.word())
                     .suggests((ctx,builder) -> SharedSuggestionProvider.suggest(
@@ -53,10 +46,10 @@ public final class GameplayCommands {
             return 0;
         }
         Progress.change(player,mask,grant);
-        return list(src,player);
+        return researchInfo(src,player);
     }
 
-    private static int list(CommandSourceStack src, ServerPlayer player) {
+    private static int researchInfo(CommandSourceStack src, ServerPlayer player) {
         int grants = Progress.grants(player);
         int count = Progress.count(player);
         var rules = GameplayConfig.get().rankRequirements;
@@ -73,7 +66,7 @@ public final class GameplayCommands {
 
     private static int stats(CommandSourceStack src, ServerPlayer player) {
         src.sendSuccess(() -> Progress.of(player).summary(player.getGameProfile().getName()),false);
-        return 1;
+        return researchInfo(src,player);
     }
 
     private static int reload(CommandSourceStack src) {

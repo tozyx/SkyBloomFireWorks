@@ -63,7 +63,7 @@ final class GuideArticle {
                 paragraph(tr("invalid"),GOLD);
             }
         }
-        icon=design!=null ? CustomShell.icon(design.casing(),FlameColor.bandRgb(design))
+        icon=design!=null ? CustomShell.icon(design.casing(),design.paper(),FlameColor.bandRgb(design))
             : BuiltInRegistries.ITEM.getOptional(id(page.key())).map(ItemStack::new).orElse(ItemStack.EMPTY);
         int size=Math.min(128,Math.min(available/2,width*35/100));
         block=design==null && size>0 && icon.getItem() instanceof net.minecraft.world.item.BlockItem item

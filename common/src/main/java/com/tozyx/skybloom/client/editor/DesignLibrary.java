@@ -33,7 +33,7 @@ public final class DesignLibrary {
         var d=BundledFireworks.read(id);
         String key="gui.skybloom.firework."+id;
         String name=net.minecraft.locale.Language.getInstance().getOrDefault(key,d.name());
-        return new ShellDesign(d.version(),name,d.seed(),d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing());
+        return new ShellDesign(d.version(),name,d.seed(),d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing(),d.paper());
     }
 
     static ShellDesign read(String id) throws IOException {

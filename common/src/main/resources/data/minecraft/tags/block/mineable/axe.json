@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "skybloom:creative_firework_box",
     "skybloom:firework_box",
     "skybloom:firework_table"
   ]

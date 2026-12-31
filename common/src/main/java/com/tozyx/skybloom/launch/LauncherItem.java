@@ -26,6 +26,12 @@ public final class LauncherItem extends BlockItem {
         launcher=block;
     }
 
+    @Override public net.minecraft.world.InteractionResult place(net.minecraft.world.item.context.BlockPlaceContext context) {
+        if (launcher.creative && (context.getPlayer()==null || !context.getPlayer().isCreative()))
+            return net.minecraft.world.InteractionResult.FAIL;
+        return super.place(context);
+    }
+
     @Override public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
         var slots=stack.get(DataComponents.CONTAINER);
         if (launcher.box && slots!=null && shift.getAsBoolean()) return Optional.of(new Grid(slots));
@@ -38,6 +44,7 @@ public final class LauncherItem extends BlockItem {
 
     @Override public void appendHoverText(ItemStack stack,TooltipContext context,List<Component> lines,TooltipFlag flag) {
         super.appendHoverText(stack,context,lines,flag);
+        if (launcher.creative) lines.add(line("creative").copy().withStyle(ChatFormatting.LIGHT_PURPLE));
         var contents=stack.getOrDefault(DataComponents.CONTAINER,ItemContainerContents.EMPTY);
         // A tube has exactly one slot. Ctrl-picked stacks already in a player's inventory
         // may still carry vanilla block entity data instead of a container component.
@@ -70,10 +77,9 @@ public final class LauncherItem extends BlockItem {
         if (launcher.box) {
             var order=FiringOrder.from(tag.getInt("Order"));
             lines.add(line("order",Component.translatable("gui.skybloom."+order.label)));
-            if (order!=FiringOrder.SALVO) {
-                int interval=tag.getInt("Interval");
-                lines.add(line("timing",seconds(interval),seconds(interval*(FiringOrder.SLOTS-1))));
-            }
+            int interval=tag.getInt("Interval");
+            int beats=order==FiringOrder.RANDOM ? count : FiringOrder.SLOTS;
+            lines.add(line("timing",seconds(interval),seconds(interval*Math.max(0,beats-1))));
             if (!open) lines.add(line("shears"));
             if (count>0 && !shift.getAsBoolean()) lines.add(line("details"));
         } else {

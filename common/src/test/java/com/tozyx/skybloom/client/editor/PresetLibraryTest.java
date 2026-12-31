@@ -48,7 +48,7 @@ class PresetLibraryTest {
         var library=new PresetLibrary(root);
         session.applyTemplate(library.layer("@bees"),DesignSession.Placement.CHILD);
         var parent=session.design().layers().getFirst();
-        assertEquals(parent.count(),parent.child().every());
+        assertEquals(1,parent.child().pointCount(parent.count()));
         var colors=library.colors("@moon");
         session.applyColors(colors.stops(),colors.gradient());
         assertEquals(colors.stops(),session.row().layer().colors());

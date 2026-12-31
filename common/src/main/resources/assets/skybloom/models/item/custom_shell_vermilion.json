@@ -1,7 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "skybloom:item/custom_shell_vermilion",
-    "layer1": "skybloom:item/custom_shell_vermilion_band"
-  }
-}

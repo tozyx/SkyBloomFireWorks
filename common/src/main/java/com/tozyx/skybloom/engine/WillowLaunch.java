@@ -11,7 +11,23 @@ public final class WillowLaunch implements Effect {
     private final ShellDesign.Flash light;
     private final int tint;
     private final ShellDesign.Launch launch;
-    private final int flight, trailColor, tailEnd;
+    private final int trailColor;
+    private int flight,tailEnd;
+    private float shiftX,shiftY,shiftZ,cut=Float.POSITIVE_INFINITY;
+
+    /** Immutable correction shared by the live and producer-owned simulations. */
+    public record Impact(int tick,float time,float x,float y,float z) {}
+
+    public void impact(Impact hit) {
+        if (cut!=Float.POSITIVE_INFINITY) return;
+        cut=hit.time;
+        shiftX=hit.x; shiftY=hit.y; shiftZ=hit.z;
+        int earlier=flight-hit.tick;
+        flight=hit.tick;
+        tailEnd-=earlier;
+        smoke.impact(cut,earlier,shiftX,shiftY,shiftZ);
+        if (muzzle!=null) muzzle.shift(shiftX,shiftY,shiftZ);
+    }
     private int age;
     private Muzzle muzzle;
 
@@ -134,15 +150,19 @@ public final class WillowLaunch implements Effect {
         float top=launch.position(time);
         float tx=top*slopeX+path.offset(time,false,sign);
         float tz=top*slopeZ+path.offset(time,true,sign);
+        tx+=shiftX; top+=shiftY; tz+=shiftZ;
+        if (time>=cut) tx=top=tz=0;
         if (time<flight) sink.point(tx,top,tz,.38f,0xfff6d4,1);
         float strength=launch.trailBrightness();
         if (strength==0) return;
-        for (int i = Math.min((int)time, flight - 1); i >= 0 && time - i < TAIL; i--) {
+        int last=Float.isFinite(cut)?(int)Math.ceil(cut)-1:flight-1;
+        for (int i = Math.min((int)time, last); i >= 0 && time - i < TAIL; i--) {
             float elapsed = time - i;
             float fade = 1 - elapsed / TAIL;
             float bottom = launch.position(i);
             float bx=bottom*slopeX+path.offset(i,false,sign);
             float bz=bottom*slopeZ+path.offset(i,true,sign);
+            bx+=shiftX; bottom+=shiftY; bz+=shiftZ;
             int rgb = trailColor>=0 ? trailColor : Palette.GOLD.at(.12f + .86f * (1 - fade));
             if (top > bottom) sink.draw(tx, top, tz, bx, bottom, bz, .125f * fade, rgb, strength * fade * .86f);
             for (int j = 0; j < 4; j++) {

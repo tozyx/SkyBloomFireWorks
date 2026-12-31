@@ -64,15 +64,14 @@ final class GuideIndex {
     GuideIndex(ItemStack source) {
         article("start","guide_book","first","firework_table","ranks");
         article("start","first","red_peony","launch_tube","salt");
-        article("start","ranks","designer","advanced");
+        article("start","ranks","firework_table","advanced");
         article("materials","shell_casing","fuse","first");
         article("materials","fuse","shell_casing","firework_box");
         article("materials","copper_nugget","green","cyan");
         article("materials","salt","yellow","orange");
-        article("editor","firework_table","designer","layers","ranks");
-        article("editor","designer","layers","templates","firework_table");
+        article("editor","firework_table","templates","layers","ranks");
         article("editor","layers","advanced","saturn","shift");
-        article("editor","templates","designer","layers");
+        article("editor","templates","firework_table","layers");
         article("editor","advanced","flight","senrin","ranks");
         article("launchers","launch_tube","adjustable_launch_tube","firework_box");
         article("launchers","adjustable_launch_tube","launch_tube","firework_box");
@@ -89,7 +88,7 @@ final class GuideIndex {
         });
         for (String key:BundledFireworks.IDS)
             add(new Page(key,"gallery",Component.translatable("gui.skybloom.firework."+key).getString(),
-                tr(key+".body"),null,()->DesignLibrary.localized(key),List.of("designer","launch_tube")));
+                tr(key+".body"),null,()->DesignLibrary.localized(key),List.of("firework_table","launch_tube")));
         for (var example:FireworkExamples.ALL) {
             String key=example.key().equals("bees")?"bee_star":example.key();
             add(new Page(key,example.flame()?"flames":"effects",example.title().getString(),tr(key+".body"),
@@ -97,7 +96,7 @@ final class GuideIndex {
         }
         for (var type:ShellDesign.Shape.values()) {
             String key=type.name();
-            add(new Page(key,"shapes",shape(type),tr(key+".body"),null,()->sample(type),List.of("layers","designer")));
+            add(new Page(key,"shapes",shape(type),tr(key+".body"),null,()->sample(type),List.of("layers","firework_table")));
         }
         for (var saved:bookmarks.entries.values()) {
             if (saved.key().startsWith("shell/") && saved.title()!=null && saved.design()!=null)
@@ -127,6 +126,6 @@ final class GuideIndex {
             {"version":1,"name":"Sample","layers":[{"shape":"%s","count":120,"speed":1.6,
             "life":58,"trail":12,"colors":["#FFBD45","#FF6950"]}]}
             """.formatted(shape.name()));
-        return new ShellDesign(d.version(),shape(shape),d.seed(),d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing());
+        return new ShellDesign(d.version(),shape(shape),d.seed(),d.layers(),d.flash(),d.launch(),d.launchSmoke(),d.burstSmoke(),d.casing(),d.paper());
     }
 }

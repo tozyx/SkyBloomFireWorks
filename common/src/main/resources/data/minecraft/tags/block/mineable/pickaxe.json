@@ -1,7 +1,9 @@
 {
   "replace": false,
   "values": [
+    "skybloom:creative_launch_tube",
     "skybloom:launch_tube",
+    "skybloom:creative_adjustable_launch_tube",
     "skybloom:adjustable_launch_tube"
   ]
 }

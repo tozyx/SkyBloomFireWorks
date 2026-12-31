@@ -9,9 +9,9 @@ class DesignSessionTest {
         var s = new DesignSession(DesignSession.blank());
         var burst = s.burst();
         var preview = s.preview();
-        assertEquals(ShellDesign.Casing.kraft,s.design().casing());
+        assertEquals(ShellDesign.Casing.cylinder,s.design().casing());
         for (var style : ShellDesign.Casing.values()) {
-            s.casing(style);
+            s.appearance(style,ShellDesign.Paper.natural);
             assertEquals(style,ShellDesign.parse(s.design().toJson()).casing());
             assertSame(burst,s.burst());
             assertSame(preview,s.preview());
@@ -22,6 +22,36 @@ class DesignSessionTest {
         assertSame(burst,s.burst());
         s.metadata("Test",128);
         assertEquals(ShellDesign.Casing.square,s.design().casing());
+    }
+
+    @Test void legacyCasingsFallBackToCylinder() {
+        var original=new DesignSession(DesignSession.blank()).design();
+        var json=com.google.gson.JsonParser.parseString(original.toJson()).getAsJsonObject();
+        json.remove("paper");
+        for (String old:java.util.List.of("kraft","white","black","vermilion","rope")) {
+            json.addProperty("casing",old);
+            var migrated=ShellDesign.parse(json.toString());
+            assertEquals(ShellDesign.Casing.cylinder,migrated.casing());
+            assertEquals(ShellDesign.Paper.natural,migrated.paper());
+        }
+    }
+
+    @Test void paperIsCosmeticAndSurvivesEditing() {
+        var s=new DesignSession(DesignSession.blank());
+        var preview=s.preview();
+        int theme=com.tozyx.skybloom.crafting.FlameColor.bandRgb(s.design());
+        for (var color:ShellDesign.Paper.values()) {
+            assertEquals(theme,com.tozyx.skybloom.crafting.FlameColor.bandRgb(
+                s.design().withAppearance(ShellDesign.Casing.square,color)));
+            s.appearance(ShellDesign.Casing.square,color);
+            assertEquals(color,ShellDesign.parse(s.design().toJson()).paper());
+            assertSame(preview,s.preview());
+        }
+        s.undo();
+        assertEquals(ShellDesign.Paper.rose,s.design().paper());
+        s.redo();
+        s.metadata("Test",128);
+        assertEquals(ShellDesign.Paper.pearl,s.design().paper());
     }
 
     @Test void nestedChangesAreReversible() {

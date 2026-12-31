@@ -13,15 +13,54 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LaunchSequenceTest {
+    @Test void impactPreservesWorldSpaceLiftAndStartsBurstAtContact() {
+        var shell=new WillowLaunch(41);
+        shell.aim(90,30);
+        shell.enableMuzzle(41);
+        for (int i=0;i<4;i++) shell.tick(null);
+        int capacity=shell.capacity();
+        var before=new ArrayList<float[]>();
+        Effect.Sink capture=(x,y,z,a,h,c,size,rgb,energy)->before.add(new float[]{x,y,z});
+        shell.emit(.25f,capture);
+        shell.emitSmoke(.25f,capture);
+        assertFalse(before.isEmpty());
+        var hit=new WillowLaunch.Impact(6,5.8f,-30,52,0);
+        shell.impact(hit);
+        int[] index={0};
+        Effect.Sink compare=(x,y,z,a,h,c,size,rgb,energy)->{
+            var p=before.get(index[0]++);
+            assertEquals(p[0]+hit.x(),x,.0001f);
+            assertEquals(p[1]+hit.y(),y,.0001f);
+            assertEquals(p[2]+hit.z(),z,.0001f);
+        };
+        shell.emit(.25f,compare);
+        shell.emitSmoke(.25f,compare);
+        assertEquals(before.size(),index[0]);
+        assertEquals(capacity,shell.capacity());
+        shell.tick(null);
+        assertFalse(shell.breakingNow());
+        shell.tick(null);
+        assertTrue(shell.breakingNow());
+        assertTrue(shell.flash(.25f)>0);
+    }
+
     @Test void mixedBoxesKeepHolesAndNeverRepeat() {
         for (var order:FiringOrder.values()) for (int mask:new int[]{0,1,5,0x8000,0x5555,0xffff}) {
             int[] plan=order.plan(mask,new Random(33));
-            assertEquals(mask==0?0:16,plan.length);
-            assertEquals(mask==0?0:0xffff,Arrays.stream(plan).map(i->1<<i).reduce(0,(a,b)->a|b));
+            int[] full=order.plan(0xffff,new Random(33));
+            assertEquals(16,Arrays.stream(full).distinct().count());
+            if (order==FiringOrder.RANDOM) {
+                assertEquals(Integer.bitCount(mask),plan.length);
+                assertEquals(plan.length,Arrays.stream(plan).distinct().count());
+            } else assertArrayEquals(Arrays.copyOf(full,plan.length),plan);
+            assertEquals(mask,Arrays.stream(plan).map(i->1<<i).reduce(0,(a,b)->a|b)&mask);
+            if (plan.length>0) assertTrue((mask & (1<<plan[plan.length-1]))!=0);
             assertArrayEquals(plan,order.plan(mask,new Random(33)));
         }
-        assertArrayEquals(new int[]{0,4,8,12,1,5,9,13,2,6,10,14,3,7,11,15},FiringOrder.COLUMN.plan(511,new Random()));
-        assertArrayEquals(new int[]{0,3,1,2,4,7,5,6,8,11,9,10,12,15,13,14},FiringOrder.ALTERNATE.plan(511,new Random()));
+        assertArrayEquals(new int[]{0},FiringOrder.ROW.plan(1,new Random()));
+        assertArrayEquals(new int[]{0,1,2},FiringOrder.ROW.plan(5,new Random()));
+        assertArrayEquals(new int[]{0,4,8,12,1,5,9,13,2,6,10,14,3,7},FiringOrder.COLUMN.plan(511,new Random()));
+        assertArrayEquals(new int[]{0,3,1,2,4,7,5,6,8},FiringOrder.ALTERNATE.plan(511,new Random()));
     }
 
     private ShellData example(String name) throws Exception {

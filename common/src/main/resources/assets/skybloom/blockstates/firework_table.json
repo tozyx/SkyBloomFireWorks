@@ -1,7 +1,20 @@
 {
   "variants": {
-    "": {
-      "model": "skybloom:block/firework_table"
+    "facing=west": {
+      "model": "skybloom:block/firework_table",
+      "y": 0
+    },
+    "facing=north": {
+      "model": "skybloom:block/firework_table",
+      "y": 90
+    },
+    "facing=east": {
+      "model": "skybloom:block/firework_table",
+      "y": 180
+    },
+    "facing=south": {
+      "model": "skybloom:block/firework_table",
+      "y": 270
     }
   }
 }

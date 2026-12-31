@@ -1,0 +1,11 @@
+{
+  "parent": "skybloom:block/creative_launch_tube",
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "skybloom:block/creative_launch_tube_loaded"
+    }
+  ]
+}

@@ -31,8 +31,8 @@ public record LaunchCue(int delayTicks, Vec3 offset, float yaw, int tilt, String
 
     public static Vec3 boxOffset(int slot) { return BOX_OFFSETS[slot]; }
 
-    public void fire(ServerLevel level,Vec3 origin) {
-        BloomItem.broadcast.accept(level,new BloomItem.Launch("custom",origin.add(offset),yaw,
-            level.random.nextLong(),tilt,design));
+    public void fire(ServerLevel level,Vec3 origin,net.minecraft.core.BlockPos launcher) {
+        ShellFlights.launch(level,new BloomItem.Launch("custom",origin.add(offset),yaw,
+            level.random.nextLong(),tilt,design),launcher);
     }
 }
