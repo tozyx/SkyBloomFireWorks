@@ -12,8 +12,12 @@
       "const": 1
     },
     "casing": {
-      "enum": ["kraft", "white", "black", "vermilion", "rope", "cylinder", "round", "square"],
-      "default": "kraft"
+      "enum": ["cylinder", "round", "square"],
+      "default": "cylinder"
+    },
+    "paper": {
+      "enum": ["natural", "scarlet", "gold", "jade", "azure", "violet", "rose", "pearl"],
+      "default": "natural"
     },
     "launch": {
       "type": "object",
@@ -230,6 +234,8 @@
         },
         "child": {
           "type": "object",
+          "not": { "required": ["points", "every"] },
+          "dependentRequired": { "distribution": ["points"], "placement": ["points"] },
           "properties": {
             "at": {
               "type": "integer",
@@ -237,7 +243,11 @@
               "maximum": 200,
               "default": 16
             },
+            "points": { "type": "integer", "minimum": 1, "maximum": 4096 },
+            "distribution": { "enum": ["uniform", "random"], "default": "uniform" },
+            "placement": { "enum": ["parent", "sphere"], "default": "parent" },
             "every": {
+              "deprecated": true,
               "type": "integer",
               "minimum": 1,
               "maximum": 4096,
